@@ -4,8 +4,21 @@
         <field name="advance_days" type="number" default="365" min="1" max="1095" label="COM_KAARBOOKING_CONFIG_ADVANCE_DAYS" />
         <field name="hold_minutes" type="number" default="15" min="0" max="120" label="COM_KAARBOOKING_CONFIG_HOLD_MINUTES" />
         <field name="currency" type="text" default="INR" label="COM_KAARBOOKING_CONFIG_CURRENCY" />
+        <field name="tax_percent" type="number" default="0" min="0" max="100" step="0.01" label="Checkout tax percent" />
+        <field name="deposit_percent" type="number" default="100" min="1" max="100" step="0.01" label="Amount payable at checkout (%)" />
+        <field name="checkout_terms_url" type="url" filter="url" relative="true" label="Terms and cancellation policy URL" />
         <field name="with_driver" type="radio" default="1" label="COM_KAARBOOKING_CONFIG_WITH_DRIVER"><option value="1">JYES</option><option value="0">JNO</option></field>
         <field name="self_drive" type="radio" default="0" label="COM_KAARBOOKING_CONFIG_SELF_DRIVE"><option value="1">JYES</option><option value="0">JNO</option></field>
+    </fieldset>
+    <fieldset name="payments" label="COM_KAARBOOKING_CONFIG_PAYMENTS">
+        <field name="payment_provider" type="list" default="razorpay" label="COM_KAARBOOKING_CONFIG_PAYMENT_PROVIDER"><option value="razorpay">Razorpay India</option><option value="none">Disabled</option></field>
+        <field name="razorpay_mode" type="list" default="test" label="COM_KAARBOOKING_CONFIG_RAZORPAY_MODE"><option value="test">Test</option><option value="live">Live</option></field>
+        <field name="razorpay_key_id" type="text" filter="string" label="COM_KAARBOOKING_CONFIG_RAZORPAY_KEY_ID" description="COM_KAARBOOKING_CONFIG_RAZORPAY_KEY_ID_DESC" />
+        <field name="manual_payment_enabled" type="radio" default="0" label="COM_KAARBOOKING_CONFIG_MANUAL_PAYMENT"><option value="1">JYES</option><option value="0">JNO</option></field>
+        <field name="manual_payment_upi_id" type="text" filter="string" label="COM_KAARBOOKING_CONFIG_MANUAL_UPI" showon="manual_payment_enabled:1" />
+        <field name="manual_payment_payee" type="text" filter="string" label="COM_KAARBOOKING_CONFIG_MANUAL_PAYEE" showon="manual_payment_enabled:1" />
+        <field name="manual_payment_qr_url" type="url" filter="url" relative="true" label="COM_KAARBOOKING_CONFIG_MANUAL_QR" description="COM_KAARBOOKING_CONFIG_MANUAL_QR_DESC" showon="manual_payment_enabled:1" />
+        <field name="manual_payment_instructions" type="textarea" filter="string" rows="4" label="COM_KAARBOOKING_CONFIG_MANUAL_INSTRUCTIONS" showon="manual_payment_enabled:1" />
     </fieldset>
     <fieldset name="maps" label="COM_KAARBOOKING_CONFIG_MAPS">
         <field name="maps_provider" type="list" default="google" label="COM_KAARBOOKING_CONFIG_MAP_PROVIDER"><option value="google">Google Maps</option><option value="none">No map</option></field>

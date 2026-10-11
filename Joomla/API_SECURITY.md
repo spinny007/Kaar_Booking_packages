@@ -35,3 +35,16 @@ Public auth routes return generic OTP responses to reduce email enumeration. App
 - Add push-token registration bound to a session.
 - Define incident-driven family/user revocation and security-event notifications.
 - Run penetration tests for OTP brute force, enumeration, token replay/reuse, route authorization, proxy header handling, and sensitive logging.
+## Razorpay India
+
+- Configure the public Key ID in Joomla component Options. Supply `KAAR_RAZORPAY_KEY_SECRET` and `KAAR_RAZORPAY_WEBHOOK_SECRET` through the server environment; neither secret is returned to Flutter or stored in component parameters.
+- Order creation is server-side and uses the booking's stored INR amount. Checkout verification signs the stored order ID, then fetches the payment and requires `captured` status with the exact amount and currency.
+- The public webhook endpoint is `/api/index.php/v1/kaar/payments/razorpay/webhook`. Configure the same webhook secret in Razorpay and subscribe to payment capture events. Raw request bytes are authenticated before JSON parsing, event IDs are deduplicated, and raw payloads are not persisted.
+- Successful payment moves scheduled work only to `paid_pending_confirmation`; an authorised operator must still confirm it.
+
+## QR and manual payment
+
+- Manual payment is optional and configured in component Options with a public QR image, UPI ID, payee and instructions.
+- The QR appears only for a booking in `pending_payment` with a positive administrator-quoted amount.
+- A UPI/bank reference is evidence, not proof. Only an authorised booking operator can record manual verification, and the booking remains pending confirmation.
+

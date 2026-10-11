@@ -8,9 +8,29 @@ $packageStage = Join-Path $staging 'package'
 New-Item -ItemType Directory -Path $OutputDirectory -Force | Out-Null
 New-Item -ItemType Directory -Path $packageStage -Force | Out-Null
 
+Add-Type -AssemblyName System.IO.Compression
+function New-PortableZip([string]$SourcePath, [string]$Destination) {
+    if (Test-Path -LiteralPath $Destination) { Remove-Item -LiteralPath $Destination -Force }
+    $stream = [IO.File]::Open($Destination, [IO.FileMode]::CreateNew)
+    try {
+        $archive = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Create, $false)
+        try {
+            $base = (Resolve-Path -LiteralPath $SourcePath).Path.TrimEnd('\')
+            foreach ($file in Get-ChildItem -LiteralPath $base -Recurse -File | Sort-Object FullName) {
+                $relative = $file.FullName.Substring($base.Length + 1).Replace('\','/')
+                $entry = $archive.CreateEntry($relative, [IO.Compression.CompressionLevel]::Optimal)
+                $entry.LastWriteTime = $file.LastWriteTime
+                $input = [IO.File]::OpenRead($file.FullName)
+                $output = $entry.Open()
+                try { $input.CopyTo($output) } finally { $output.Dispose(); $input.Dispose() }
+            }
+        } finally { $archive.Dispose() }
+    } finally { $stream.Dispose() }
+}
+
 function New-ExtensionZip([string]$SourcePath, [string]$ZipName) {
     $destination = Join-Path $packageStage $ZipName
-    Compress-Archive -Path (Join-Path $SourcePath '*') -DestinationPath $destination -CompressionLevel Optimal -Force
+    New-PortableZip $SourcePath $destination
 }
 
 try {
@@ -22,11 +42,11 @@ try {
     New-ExtensionZip (Join-Path $source 'plugins\task\kaarbooking') 'plg_task_kaarbooking.zip'
     Copy-Item -LiteralPath (Join-Path $source 'pkg_kaarbooking.xml') -Destination (Join-Path $packageStage 'pkg_kaarbooking.xml')
     Copy-Item -LiteralPath (Join-Path $source 'language') -Destination (Join-Path $packageStage 'language') -Recurse
-    $packageZip = Join-Path $OutputDirectory 'pkg_kaarbooking_0.4.0.zip'
-    Compress-Archive -Path (Join-Path $packageStage '*') -DestinationPath $packageZip -CompressionLevel Optimal -Force
+    $packageZip = Join-Path $OutputDirectory 'pkg_kaarbooking_0.8.1.zip'
+    New-PortableZip $packageStage $packageZip
 
-    $wpZip = Join-Path $OutputDirectory 'plg_wordpress_kaar_booking_0.4.0.zip'
-    Compress-Archive -Path (Join-Path (Split-Path $PSScriptRoot -Parent) 'WordPress\kaar-booking') -DestinationPath $wpZip -CompressionLevel Optimal -Force
+    $wpZip = Join-Path $OutputDirectory 'plg_wordpress_kaar_booking_0.8.1.zip'
+    New-PortableZip (Join-Path (Split-Path $PSScriptRoot -Parent) 'WordPress\kaar-booking') $wpZip
     Get-Item -LiteralPath $packageZip, $wpZip | Select-Object FullName, Length, LastWriteTime
 }
 finally {

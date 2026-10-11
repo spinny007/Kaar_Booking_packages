@@ -1,0 +1,1 @@
+-- Razorpay/manual payment schema additions are applied conditionally by script.php so upgrades remain portable across supported MySQL and MariaDB versions.

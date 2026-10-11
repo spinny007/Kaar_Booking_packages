@@ -1,5 +1,14 @@
 # Kaar Booking test plan
 
+## Automated commands
+
+- Joomla package, manifest, schema, privacy and PHP syntax checks: `verify.ps1 -PhpPath <php.exe>`
+- PHP domain unit tests: `php vendor/bin/phpunit --configuration phpunit.xml.dist`
+- Flutter static analysis: `flutter analyze`
+- Flutter authentication/API tests: `flutter test`
+
+Development dependencies are locked by `Joomla/composer.lock` and `Android/pubspec.lock`. Generated dependency directories and build outputs are intentionally excluded from version control.
+
 `verify.ps1` is the local release gate. PHP lint and PHPUnit run when a PHP executable and Composer dependencies are available; structural, XML, schema, route, privacy, and archive checks always run.
 
 ## Automated suites required before production

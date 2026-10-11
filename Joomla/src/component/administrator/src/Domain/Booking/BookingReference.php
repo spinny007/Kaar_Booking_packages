@@ -7,6 +7,7 @@ final class BookingReference
 {
     public static function generate(\DateTimeImmutable $now): string
     {
-        return 'KB-' . $now->format('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
+        // References are also used as bearer-like lookup capabilities in emailed payment links.
+        return 'KB-' . $now->format('ymd') . '-' . strtoupper(bin2hex(random_bytes(12)));
     }
 }

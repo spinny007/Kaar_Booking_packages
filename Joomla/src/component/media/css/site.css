@@ -22,6 +22,9 @@
 .kaar-booking__swap { align-self: center; justify-self: center; border: 1px solid var(--kaar-border); background: var(--kaar-surface); border-radius: 50%; inline-size: 2.75rem; block-size: 2.75rem; z-index: 1; margin-inline: -1.4rem; cursor: pointer; }
 .kaar-booking__primary { display: inline-flex; justify-content: center; align-items: center; min-block-size: 3rem; padding: .75rem 1.5rem; border: 0; border-radius: 999px; background: var(--kaar-accent); color: #fff; font: inherit; font-weight: 750; text-decoration: none; cursor: pointer; }
 .kaar-booking__notice { color: var(--kaar-muted); margin: 0; }
+.kaar-booking__payment { display: grid; gap: .75rem; margin-block-end: 1rem; padding: 1rem; border: 1px solid var(--kaar-border); border-radius: var(--kaar-radius); background: var(--kaar-surface); }
+.kaar-booking__payment > * { margin: 0; }
+.kaar-booking__payment img { display: block; inline-size: min(100%, 17.5rem); block-size: auto; aspect-ratio: 1; object-fit: contain; }
 .kaar-booking__package-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; }
 .kaar-booking__package-card { display: flex; flex-direction: column; min-inline-size: 0; border: 1px solid var(--kaar-border); border-radius: var(--kaar-radius); background: var(--kaar-surface); overflow: hidden; }
 .kaar-booking__package-body { display: grid; gap: .65rem; padding: 1rem; flex: 1; }

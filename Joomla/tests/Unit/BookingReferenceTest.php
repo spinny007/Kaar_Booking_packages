@@ -9,6 +9,6 @@ final class BookingReferenceTest extends TestCase
     public function testReferenceHasExpectedNonSequentialShape(): void
     {
         $now=new \DateTimeImmutable('2026-09-28T12:00:00Z');$one=BookingReference::generate($now);$two=BookingReference::generate($now);
-        self::assertMatchesRegularExpression('/^KB-260928-[A-F0-9]{6}$/',$one);self::assertNotSame($one,$two);
+        self::assertMatchesRegularExpression('/^KB-260928-[A-F0-9]{24}$/',$one);self::assertNotSame($one,$two);
     }
 }

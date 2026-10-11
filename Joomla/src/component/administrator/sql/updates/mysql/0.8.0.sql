@@ -1,0 +1,1 @@
+-- Passenger, invoice and refund tables are created conditionally by script.php for upgrade portability.

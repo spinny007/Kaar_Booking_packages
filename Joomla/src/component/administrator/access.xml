@@ -14,5 +14,7 @@
         <action name="kaarbooking.document.submit" title="COM_KAARBOOKING_ACTION_DOCUMENT_SUBMIT" />
         <action name="kaarbooking.document.manage_types" title="COM_KAARBOOKING_ACTION_DOCUMENT_TYPES" />
         <action name="kaarbooking.analytics.view" title="COM_KAARBOOKING_ACTION_ANALYTICS" />
+        <action name="kaarbooking.customer.approve" title="COM_KAARBOOKING_ACTION_CUSTOMER_APPROVE" />
+        <action name="kaarbooking.payment.refund" title="COM_KAARBOOKING_ACTION_PAYMENT_REFUND" />
     </section>
 </access>

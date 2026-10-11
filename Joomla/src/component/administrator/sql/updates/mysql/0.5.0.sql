@@ -1,0 +1,1 @@
+-- Customer geography and approval columns are added conditionally by script.php for MySQL/MariaDB portability.

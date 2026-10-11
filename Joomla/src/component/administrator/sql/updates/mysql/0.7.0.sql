@@ -1,0 +1,1 @@
+-- Checkout reference-width migration is applied conditionally by script.php for supported MySQL and MariaDB versions.

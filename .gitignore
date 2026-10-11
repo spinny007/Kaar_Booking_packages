@@ -1,0 +1,16 @@
+# Generated Joomla packages and local PHP tooling
+Joomla/build/*.zip
+Joomla/vendor/
+Joomla/.phpunit.cache/
+Joomla/composer.phar
+
+# Flutter/Dart generated state
+Android/.dart_tool/
+Android/.flutter-plugins-dependencies
+Android/build/
+
+# IDE and operating-system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

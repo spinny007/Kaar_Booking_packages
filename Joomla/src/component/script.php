@@ -7,6 +7,67 @@ use Joomla\CMS\Installer\InstallerAdapter;
 /** Repairs databases from the 0.1.0 package, whose registered component could lack its tables. */
 final class Com_KaarbookingInstallerScript
 {
+    private string $previousVersion = '';
+
+    public function preflight(string $type, InstallerAdapter $parent): bool
+    {
+        if ($type === 'update') {
+            $db = Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);
+            $manifest = json_decode((string) $db->setQuery("SELECT manifest_cache FROM #__extensions WHERE type = 'component' AND element = 'com_kaarbooking'")->loadResult(), true);
+            $this->previousVersion = (string) ($manifest['version'] ?? '');
+        }
+
+        return true;
+    }
+
+    /**
+     * Before 0.10.0, times typed on the website and phone forms were stored as if they were UTC.
+     * This moves them to real UTC once, using the timezone set in Joomla's Global Configuration.
+     */
+    private function correctStoredTimes(): void
+    {
+        if ($this->previousVersion === '' || version_compare($this->previousVersion, '0.10.0', '>=')) {
+            return;
+        }
+
+        $zone = new \DateTimeZone((string) Factory::getApplication()->get('offset', 'UTC') ?: 'UTC');
+        $utc = new \DateTimeZone('UTC');
+        $convert = static fn (?string $value): ?string => $value ? (new \DateTimeImmutable($value, $zone))->setTimezone($utc)->format('Y-m-d H:i:s') : null;
+        $db = Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);
+        $rows = $db->setQuery("SELECT id, departure_at, return_at FROM #__kaar_bookings WHERE source IN ('website', 'phone') AND reference NOT LIKE 'DEMO-%'")->loadObjectList() ?: [];
+        $db->transactionStart();
+
+        try {
+            foreach ($rows as $row) {
+                $row->departure_at = $convert($row->departure_at);
+                $row->return_at = $convert($row->return_at);
+                $db->updateObject('#__kaar_bookings', $row, 'id', true);
+            }
+
+            $db->transactionCommit();
+        } catch (\Throwable $error) {
+            $db->transactionRollback();
+
+            throw $error;
+        }
+    }
+
+    /** Joomla keeps files that a newer package no longer contains, so remove the replaced ones. */
+    private function removeOldFiles(): void
+    {
+        foreach ([
+            '/components/com_kaarbooking/src/View/Paymentresult/HtmlView.php',
+            '/components/com_kaarbooking/tmpl/paymentresult/default.php',
+            '/components/com_kaarbooking/tmpl/paymentresult/default.xml',
+            '/administrator/components/com_kaarbooking/src/Controller/CompaniesController.php',
+            '/administrator/components/com_kaarbooking/src/Controller/PackagesController.php',
+        ] as $file) {
+            if (is_file(JPATH_ROOT . $file)) {
+                unlink(JPATH_ROOT . $file);
+            }
+        }
+    }
+
     public function postflight(string $type, InstallerAdapter $parent): bool
     {
         if (!in_array($type, ['install', 'update'], true)) {
@@ -89,6 +150,9 @@ final class Com_KaarbookingInstallerScript
         $db->setQuery("CREATE TABLE IF NOT EXISTS `#__kaar_booking_passengers` (`id` bigint unsigned NOT NULL AUTO_INCREMENT,`booking_id` bigint unsigned NOT NULL,`full_name` varchar(190) NOT NULL,`date_of_birth` date NOT NULL,`passenger_type` varchar(24) NOT NULL DEFAULT 'adult',`created` datetime NOT NULL,PRIMARY KEY (`id`),KEY `idx_kaar_passenger_booking` (`booking_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci")->execute();
         $db->setQuery("CREATE TABLE IF NOT EXISTS `#__kaar_refunds` (`id` bigint unsigned NOT NULL AUTO_INCREMENT,`payment_id` bigint unsigned NOT NULL,`provider_refund_id` varchar(190) NOT NULL DEFAULT '',`idempotency_key` varchar(100) NOT NULL,`amount` decimal(14,2) NOT NULL,`currency` char(3) NOT NULL DEFAULT 'INR',`status` varchar(32) NOT NULL DEFAULT 'created',`reason` varchar(500) NOT NULL DEFAULT '',`created_by` int unsigned NOT NULL DEFAULT 0,`created` datetime NOT NULL,`modified` datetime DEFAULT NULL,PRIMARY KEY (`id`),UNIQUE KEY `idx_kaar_refund_idem` (`idempotency_key`),KEY `idx_kaar_refund_payment` (`payment_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci")->execute();
         $db->setQuery("CREATE TABLE IF NOT EXISTS `#__kaar_invoices` (`id` bigint unsigned NOT NULL AUTO_INCREMENT,`booking_id` bigint unsigned NOT NULL,`invoice_number` varchar(64) NOT NULL,`snapshot_json` longtext NOT NULL,`total_amount` decimal(14,2) NOT NULL,`currency` char(3) NOT NULL DEFAULT 'INR',`issued_at` datetime NOT NULL,`created` datetime NOT NULL,PRIMARY KEY (`id`),UNIQUE KEY `idx_kaar_invoice_number` (`invoice_number`),UNIQUE KEY `idx_kaar_invoice_booking` (`booking_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci")->execute();
+
+        $this->correctStoredTimes();
+        $this->removeOldFiles();
 
         return true;
     }

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<form>
+    <fieldset name="details">
+        <field name="id" type="hidden" default="0" filter="integer" />
+        <field name="title" type="text" label="JGLOBAL_TITLE" required="true" maxlength="190" />
+        <field name="summary" type="text" label="COM_KAARBOOKING_SUMMARY" maxlength="500" />
+        <field name="description" type="textarea" label="JGLOBAL_DESCRIPTION" rows="6" />
+        <field name="duration_days" type="number" label="COM_KAARBOOKING_DURATION_DAYS" min="1" max="365" default="1" filter="integer" />
+        <field name="duration_nights" type="number" label="COM_KAARBOOKING_DURATION_NIGHTS" min="0" max="365" default="0" filter="integer" />
+        <field name="booking_mode" type="list" label="COM_KAARBOOKING_BOOKING_MODE" default="whole_vehicle">
+            <option value="whole_vehicle">COM_KAARBOOKING_MODE_WHOLE_VEHICLE</option>
+            <option value="per_seat">COM_KAARBOOKING_MODE_PER_SEAT</option>
+            <option value="wedding_event">COM_KAARBOOKING_MODE_WEDDING_EVENT</option>
+        </field>
+        <field name="vehicle_type_id" type="sql" label="COM_KAARBOOKING_VEHICLE_TYPE" query="SELECT id, title FROM #__kaar_vehicle_types ORDER BY ordering, title" key_field="id" value_field="title" filter="integer">
+            <option value="">COM_KAARBOOKING_SELECT_OPTION</option>
+        </field>
+        <field name="capacity" type="number" label="COM_KAARBOOKING_PASSENGERS" min="1" max="100" filter="integer" />
+        <field name="base_price" type="number" label="COM_KAARBOOKING_PRICE_PACKAGE" min="0" step="0.01" default="0" filter="float" required="true" />
+        <field name="inclusions" type="textarea" label="COM_KAARBOOKING_INCLUSIONS" rows="6" description="COM_KAARBOOKING_INCLUSIONS_DESC" />
+        <field name="ordering" type="number" label="COM_KAARBOOKING_ORDER" default="0" filter="integer" />
+        <field name="state" type="radio" label="COM_KAARBOOKING_PUBLISHED" layout="joomla.form.field.radio.switcher" default="1" filter="integer">
+            <option value="0">JNO</option>
+            <option value="1">JYES</option>
+        </field>
+        <field name="image" type="file" label="COM_KAARBOOKING_PACKAGE_IMAGES" accept="image/jpeg,image/png,image/webp" multiple="true" />
+    </fieldset>
+</form>

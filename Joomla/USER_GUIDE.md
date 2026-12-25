@@ -1,6 +1,6 @@
-# Kaar Booking 0.9 Operator Guide
+# Kaar Booking 0.10 Operator Guide
 
-> Version 0.9.2: after installation or document-policy changes, open **Kaar Booking → Dashboard** and select **Recalculate compliance**. This evaluates required driver and vehicle documents, queues configured expiry reminders, and flags future bookings that need reassignment. It does not cancel bookings automatically.
+> After installation or document-policy changes, open **Kaar Booking → Dashboard** and select **Recalculate compliance**. This evaluates required driver and vehicle documents, queues configured expiry reminders, and flags future bookings that need reassignment. It does not cancel bookings automatically.
 
 This guide explains how to turn a new, empty Kaar Booking installation into a working scheduled-booking system. Joomla is the system of record. Scheduled vehicle and tour bookings always require manual administrator review and confirmation, even when payment succeeds.
 
@@ -17,7 +17,7 @@ The dashboard begins showing information after you add, in this order:
 1. system configuration and permissions;
 2. an organisation, if the fleet is owned by a company, agency, or union;
 3. drivers and their Joomla/mobile accounts;
-4. vehicles;
+4. vehicle types, price plans and vehicles;
 5. required driver and vehicle documents;
 6. a passed vehicle inspection;
 7. a valid driver–vehicle assignment;
@@ -37,7 +37,7 @@ Review these sections:
 
 | Section | What to configure |
 |---|---|
-| Booking | Currency, maximum advance days, provisional hold time, tax, deposit percentage, terms URL, with-driver and self-drive availability |
+| Booking | Currency, maximum advance days, business time zone, office email, quote validity, tax, terms URL, with-driver and self-drive availability |
 | Payments | Razorpay test/live mode and public key ID; or manual UPI/QR payment instructions |
 | Maps | Google Maps browser key and how soon a driver location becomes stale |
 | Privacy | Private document storage location, KYC preview duration, and verified-original deletion policy |
@@ -70,11 +70,14 @@ Open **System → Manage → Plugins** and search for `Kaar Booking`.
 
 These should be enabled:
 
-- **API Authentication - Kaar Booking**;
 - **Web Services - Kaar Booking**;
 - **Task - Kaar Booking**.
 
-The 0.9 package enables them automatically. Individual API capabilities can still be disabled in component Options.
+The package enables them automatically. **API Authentication - Kaar Booking** is retired and must stay disabled.
+
+Then open **System → Manage → Scheduled Tasks** and add **Kaar Booking messages** (every five minutes) and **Kaar Booking compliance expiry** (once a day).
+
+ Individual API capabilities can still be disabled in component Options.
 
 ## 3. Understanding the Control Centre
 
@@ -116,7 +119,9 @@ If a driver or vehicle belongs to a touring company, travel agency, union, LLC, 
 3. Add the driver and link the Joomla account.
 4. Select the organisation or independent/operator ownership.
 5. Enter date of birth. A driver younger than 18 cannot be onboarded.
-6. Enter the driving licence number and upload a current driver photograph.
+6. Enter the phone and email. The customer sees the phone number and the driver gets trips by email.
+7. Enter the driving licence number and, if you have one, a photograph.
+8. After the documents are verified, select **Activate** in the driver list. A driver who is not active cannot be assigned.
 
 Licence numbers are masked in normal lists. Do not place full identifiers in notes or logs.
 
@@ -135,9 +140,9 @@ An authorised manager previews each private file, confirms dates and identity, t
 
 ### Stage 4 — Vehicle profile
 
-1. Open **Vehicles**.
-2. Add registration, vehicle type, owner, make, model, year, condition and odometer.
-3. Upload a representative vehicle image.
+1. Open **Vehicle Types** and add the class, for example Innova, with its number of seats. Do this once per class.
+2. Open **Vehicles** and add registration, vehicle type, owner, make, model, year, condition and odometer.
+3. Upload a vehicle image if you have one.
 4. Keep a maintenance-required vehicle out of active allocation.
 
 ### Stage 5 — Vehicle documents
@@ -222,14 +227,28 @@ Customers can submit future-dated vehicle or package requests from the website o
 
 1. Open **Bookings**.
 2. Use **Take booking by phone**.
-3. Record the customer, contact, product, travel date/time, service type, route, passenger count, driver mode and quoted amount.
-4. Add concise call notes without sensitive identity or payment data.
+3. Record the customer, contact, travel date and time, service type, route and passengers.
+4. Add short call notes without identity or payment data.
+5. The booking opens so you can set the price.
+
+### Handling a booking
+
+Open a booking from the list. The screen shows the next step.
+
+1. **Set price.** The form is filled in from the matching price plan. Change it as needed and select **Send quote**. The customer gets an email with a payment link. For a customer without email, copy **Customer payment link** and send it another way.
+2. **Payment.** Online payments are recorded automatically. For UPI or bank, check the money in your account, enter its reference and select **Record full payment**.
+3. **Confirm and assign.** Choose a vehicle and driver. Those that cannot be used show the reason. The customer and driver are emailed.
+4. **Start trip**, then **Complete trip**.
+
+To swap a vehicle or driver, use **Change vehicle or driver** and give a reason. To cancel, use **Cancel or reject**. If the customer had paid, the booking is marked **Refund due**: make the refund in Razorpay or your bank, then select **Mark as resolved** and note what you did.
+
+The message list shows which emails were sent. **Send unsent messages** tries again.
 
 ### Required scheduled-booking lifecycle
 
 Typical flow:
 
-`pending_admin_review → quoted → pending_payment → paid_pending_confirmation → confirmed → allocated → in_progress → completed`
+`pending_admin_review → pending_payment → paid_pending_confirmation → confirmed → allocated → in_progress → completed`
 
 Possible alternatives include rejected, cancelled, expired, no-show and refunded.
 

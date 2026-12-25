@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<form>
+    <fieldset name="details">
+        <field name="id" type="hidden" default="0" filter="integer" />
+        <field name="title" type="text" label="JGLOBAL_TITLE" required="true" maxlength="190" />
+        <field name="vehicle_type_id" type="sql" label="COM_KAARBOOKING_VEHICLE_TYPE" query="SELECT id, title FROM #__kaar_vehicle_types ORDER BY ordering, title" key_field="id" value_field="title" filter="integer" required="true">
+            <option value="">COM_KAARBOOKING_SELECT_OPTION</option>
+        </field>
+        <field name="service_type" type="list" label="COM_KAARBOOKING_SERVICE_TYPE" default="">
+            <option value="">COM_KAARBOOKING_SERVICE_ANY</option>
+            <option value="outstation_one_way">COM_KAARBOOKING_SERVICE_OUTSTATION_ONE_WAY</option>
+            <option value="outstation_round_trip">COM_KAARBOOKING_SERVICE_OUTSTATION_ROUND_TRIP</option>
+            <option value="airport">COM_KAARBOOKING_SERVICE_AIRPORT</option>
+            <option value="hourly">COM_KAARBOOKING_SERVICE_HOURLY</option>
+            <option value="half_day">COM_KAARBOOKING_SERVICE_HALF_DAY</option>
+            <option value="full_day">COM_KAARBOOKING_SERVICE_FULL_DAY</option>
+            <option value="wedding_event">COM_KAARBOOKING_SERVICE_WEDDING_EVENT</option>
+        </field>
+        <field name="base_fare" type="number" label="COM_KAARBOOKING_PRICE_BASEFARE" min="0" step="0.01" default="0" filter="float" />
+        <field name="per_km" type="number" label="COM_KAARBOOKING_PRICE_PERKM" min="0" step="0.01" default="0" filter="float" />
+        <field name="min_km_per_day" type="number" label="COM_KAARBOOKING_PRICE_MINKMPERDAY" min="0" step="0.01" default="0" filter="float" />
+        <field name="driver_allowance" type="number" label="COM_KAARBOOKING_PRICE_DRIVERALLOWANCE" min="0" step="0.01" default="0" filter="float" />
+        <field name="tax_percent" type="number" label="COM_KAARBOOKING_PRICE_TAXPERCENT" min="0" step="0.01" default="0" filter="float" max="100" />
+        <field name="state" type="radio" label="COM_KAARBOOKING_IN_USE" layout="joomla.form.field.radio.switcher" default="1" filter="integer">
+            <option value="0">JNO</option>
+            <option value="1">JYES</option>
+        </field>
+    </fieldset>
+</form>

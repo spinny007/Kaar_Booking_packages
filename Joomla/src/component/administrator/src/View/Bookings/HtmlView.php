@@ -9,6 +9,7 @@ defined('_JEXEC') or die;
 use Joomla\CMS\Factory;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\Database\DatabaseInterface;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\TripTime;
 
 final class HtmlView extends BaseHtmlView
 {
@@ -18,16 +19,13 @@ final class HtmlView extends BaseHtmlView
     public array $packages = [];
     /** @var list<array<string, mixed>> */
     public array $types = [];
-    /** @var list<array<string, mixed>> */
-    public array $vehicles = [];
-    /** @var list<array<string, mixed>> */
-    public array $drivers = [];
     /** @var array<int, array<string, array<string, mixed>>> */
     public array $allocations = [];
     /** @var array<string, int> */
     public array $stats = [];
     /** @var array<string, string> */
     public array $filters = [];
+    public TripTime $time;
 
     public function display($tpl = null): void
     {
@@ -38,6 +36,7 @@ final class HtmlView extends BaseHtmlView
         }
 
         $db = Factory::getContainer()->get(DatabaseInterface::class);
+        $this->time = $app->bootComponent('com_kaarbooking')->services()->time();
         $this->filters = [
             'search' => trim((string) $app->input->getString('filter_search', '')),
             'status' => $app->input->getCmd('filter_status', ''),
@@ -83,32 +82,26 @@ final class HtmlView extends BaseHtmlView
         }
 
         if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $this->filters['from'])) {
-            $query->where('b.departure_at >= ' . $db->quote($this->filters['from'] . ' 00:00:00'));
+            $query->where('b.departure_at >= ' . $db->quote($this->time->parse($this->filters['from'])->format(TripTime::SQL)));
         }
 
         if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $this->filters['to'])) {
-            $query->where('b.departure_at <= ' . $db->quote($this->filters['to'] . ' 23:59:59'));
+            $query->where('b.departure_at < ' . $db->quote($this->time->parse($this->filters['to'])->modify('+1 day')->format(TripTime::SQL)));
         }
 
-        $query->order('b.created DESC');
+        // Bookings waiting for the operator come first, soonest departure at the top.
+        $query->order("CASE WHEN b.attention_code IS NOT NULL OR b.status IN ('pending_admin_review','paid_pending_confirmation','confirmed') THEN 0 WHEN b.status IN ('quoted','pending_payment','allocated','in_progress') THEN 1 ELSE 2 END, b.departure_at");
         $this->items = $db->setQuery($query, 0, 500)->loadAssocList() ?: [];
         $this->packages = $db->setQuery('SELECT id,title FROM #__kaar_packages WHERE state=1 ORDER BY title')->loadAssocList() ?: [];
         $this->types = $db->setQuery('SELECT id,title FROM #__kaar_vehicle_types WHERE state=1 ORDER BY ordering,title')->loadAssocList() ?: [];
-        $this->vehicles = $db->setQuery(
-            'SELECT v.id,v.registration_number,v.vehicle_type_id,v.compliance_status,v.operational_status,vt.title AS type_title '
-            . 'FROM #__kaar_vehicles v INNER JOIN #__kaar_vehicle_types vt ON vt.id=v.vehicle_type_id '
-            . 'WHERE v.state=1 ORDER BY v.registration_number'
-        )->loadAssocList() ?: [];
-        $this->drivers = $db->setQuery(
-            'SELECT id,display_name,status,compliance_status FROM #__kaar_drivers ORDER BY display_name'
-        )->loadAssocList() ?: [];
 
         $this->loadAllocations($db);
+        $today = $this->time->local(gmdate(TripTime::SQL))->setTime(0, 0)->setTimezone(new \DateTimeZone('UTC'));
         $this->stats = [
             'total' => (int) $db->setQuery('SELECT COUNT(*) FROM #__kaar_bookings')->loadResult(),
             'awaiting_action' => (int) $db->setQuery("SELECT COUNT(*) FROM #__kaar_bookings WHERE status IN ('pending_admin_review','paid_pending_confirmation')")->loadResult(),
             'unassigned_confirmed' => (int) $db->setQuery("SELECT COUNT(*) FROM #__kaar_bookings b WHERE b.status='confirmed' AND NOT EXISTS (SELECT 1 FROM #__kaar_booking_resources br WHERE br.booking_id=b.id AND br.status='allocated')")->loadResult(),
-            'today' => (int) $db->setQuery('SELECT COUNT(*) FROM #__kaar_bookings WHERE DATE(departure_at)=CURDATE()')->loadResult(),
+            'today' => (int) $db->setQuery('SELECT COUNT(*) FROM #__kaar_bookings WHERE departure_at >= ' . $db->quote($today->format(TripTime::SQL)) . ' AND departure_at < ' . $db->quote($today->modify('+1 day')->format(TripTime::SQL)))->loadResult(),
         ];
 
         parent::display($tpl);

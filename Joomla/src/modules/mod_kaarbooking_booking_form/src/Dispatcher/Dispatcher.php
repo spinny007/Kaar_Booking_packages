@@ -9,6 +9,7 @@ final class Dispatcher extends AbstractModuleDispatcher
     {
         $data = parent::getLayoutData();
         $db = Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);
+        $data['selfDrive'] = (bool) \Joomla\CMS\Component\ComponentHelper::getParams('com_kaarbooking')->get('self_drive', 0);
         try {
             $query = $db->getQuery(true)->select(['id','title','passenger_capacity'])->from($db->quoteName('#__kaar_vehicle_types'))->where($db->quoteName('state').' = 1')->order('ordering,title');
             $data['vehicleTypes'] = $db->setQuery($query)->loadAssocList() ?: [];

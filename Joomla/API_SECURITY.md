@@ -13,6 +13,18 @@ The initial authentication design was reviewed against the local Rudra Pro Schoo
 - Administrators control the maximum active devices from 1–10 (default 5); oldest active sessions are revoked when the limit is exceeded.
 - Logout revokes the current session. Password/account block, security events, and administrator actions should also revoke all user sessions.
 
+## Token scope
+
+- Kaar routes are declared public to Joomla and check the Kaar token in the controller. A Kaar token therefore signs nobody in to other Joomla API routes, and customers need no `core.login.api` permission.
+- Accounts that may use the administrator, or manage Kaar Booking, cannot get or keep a Kaar token. An emailed code is weaker than their password and second factor.
+- The api-authentication plugin that used to do this work is empty and disabled.
+
+## Customer booking link
+
+- The link holds the booking reference, an expiry and an HMAC-SHA256 signature made with the site secret and a random key stored on the booking. It expires 30 days after the trip.
+- Changing the booking's `access_nonce` cancels every link sent for it. Changing Joomla's `secret` cancels all links.
+- The page is not cached or indexed, and the link is sent only to the customer.
+
 ## Transport and client storage
 
 - Only HTTPS is supported in production. Tokens use `Authorization: Bearer`, never query parameters.

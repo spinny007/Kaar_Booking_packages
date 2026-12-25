@@ -1,0 +1,246 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaarBooking\Component\KaarBooking\Administrator\Application\Payment;
+
+defined('_JEXEC') or die;
+
+use Joomla\Database\DatabaseInterface;
+use Joomla\Registry\Registry;
+use KaarBooking\Component\KaarBooking\Administrator\Application\Notification\BookingNotifier;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\BookingStatus;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Payment\PaymentGatewayInterface;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Pricing\Money;
+use KaarBooking\Component\KaarBooking\Administrator\Infrastructure\Persistence\BookingRepository;
+
+/** Records money for the website, API, webhook and operator. A payment never confirms a booking. */
+final class PaymentService
+{
+    public function __construct(
+        private readonly DatabaseInterface $db,
+        private readonly BookingRepository $bookings,
+        private readonly BookingNotifier $notifier,
+        private readonly PaymentGatewayInterface $gateway,
+        private readonly Registry $params
+    ) {
+    }
+
+    public function onlineAvailable(): bool
+    {
+        return $this->params->get('payment_provider', 'razorpay') === 'razorpay' && $this->gateway->isConfigured();
+    }
+
+    /**
+     * @param array<string, mixed> $booking
+     * @return array{keyId: string, orderId: string, amount: int, currency: string, bookingReference: string}
+     */
+    public function startOnline(array $booking): array
+    {
+        if (!$this->onlineAvailable()) {
+            throw new \DomainException('Online payment is not available. Contact us to pay another way.');
+        }
+
+        $this->assertPayable($booking);
+        $quote = $this->bookings->activeQuote((int) $booking['id']);
+
+        if ($quote && $quote['expires_at'] < gmdate('Y-m-d H:i:s')) {
+            throw new \DomainException('This quote has expired. Contact us for a new one.');
+        }
+
+        $minor = Money::toMinor($booking['total_amount']);
+
+        // The key includes the quote and amount, so a new price can never reuse an order for the old price.
+        $key = 'rzp-order:' . (int) $booking['id'] . ':' . (int) ($quote['id'] ?? 0) . ':' . $minor;
+        $orderId = $this->orderId($key);
+
+        if ($orderId === '') {
+            $orderId = (string) ($this->gateway->createOrder((string) $booking['reference'], $key, $minor, (string) $booking['currency'])['id'] ?? '');
+
+            if ($orderId === '') {
+                throw new \RuntimeException('The payment provider did not create an order.');
+            }
+
+            try {
+                $this->insert((int) $booking['id'], 'razorpay', $orderId, '', $key, $booking['total_amount'], (string) $booking['currency'], 'created');
+            } catch (\Throwable $error) {
+                // Two clicks can race. The first saved order wins and the unused one expires at Razorpay.
+                $orderId = $this->orderId($key) ?: throw $error;
+            }
+        }
+
+        return [
+            'keyId' => $this->gateway->publicKey(),
+            'orderId' => $orderId,
+            'amount' => $minor,
+            'currency' => (string) $booking['currency'],
+            'bookingReference' => (string) $booking['reference'],
+        ];
+    }
+
+    /** Checks the signed browser response against Razorpay before recording it. */
+    public function completeCheckout(int $bookingId, string $orderId, string $paymentId, string $signature, int $actorId): void
+    {
+        $payment = $this->paymentByOrder($orderId);
+
+        if (!$payment || (int) $payment['booking_id'] !== $bookingId) {
+            throw new \DomainException('Payment order not found.');
+        }
+
+        if (!$this->gateway->verifyCheckout($orderId, $paymentId, $signature)) {
+            throw new \DomainException('The payment could not be verified.');
+        }
+
+        $remote = $this->gateway->fetchPayment($paymentId);
+
+        if (($remote['order_id'] ?? '') !== $orderId || ($remote['status'] ?? '') !== 'captured') {
+            throw new \DomainException('The payment is still being processed. This page updates when it completes.');
+        }
+
+        $this->recordCapture($orderId, $paymentId, (int) ($remote['amount'] ?? 0), (string) ($remote['currency'] ?? ''), $actorId);
+    }
+
+    /** Safe to call any number of times for the same payment, in any order. */
+    public function recordCapture(string $orderId, string $paymentId, int $minorAmount, string $currency, int $actorId = 0): void
+    {
+        $known = $this->paymentByOrder($orderId);
+
+        if (!$known || $paymentId === '') {
+            throw new \RuntimeException('Captured payment does not match a known order.');
+        }
+
+        $bookingId = (int) $known['booking_id'];
+        $this->bookings->transactional(function () use ($bookingId, $orderId, $paymentId, $minorAmount, $currency, $actorId): void {
+            $booking = $this->bookings->lock($bookingId);
+            $payment = $this->paymentByOrder($orderId, true);
+
+            if ($minorAmount !== Money::toMinor($payment['amount']) || strtoupper($currency) !== strtoupper((string) $payment['currency'])) {
+                throw new \RuntimeException('Captured payment amount or currency does not match.');
+            }
+
+            if ($payment['provider_payment_id'] === $paymentId) {
+                return;
+            }
+
+            $now = gmdate('Y-m-d H:i:s');
+
+            if ($payment['status'] === 'captured') {
+                $key = 'rzp-extra:' . mb_substr($paymentId, 0, 80);
+
+                if ($this->db->setQuery('SELECT COUNT(*) FROM #__kaar_payments WHERE idempotency_key = ' . $this->db->quote($key))->loadResult()) {
+                    return;
+                }
+
+                // The order id stays on the first payment only, so a lookup by order is unambiguous.
+                $this->insert($bookingId, 'razorpay', '', $paymentId, $key, $payment['amount'], (string) $payment['currency'], 'captured');
+            } else {
+                $row = (object) ['id' => (int) $payment['id'], 'provider_payment_id' => $paymentId, 'status' => 'captured', 'verified_at' => $now, 'modified' => $now];
+                $this->db->updateObject('#__kaar_payments', $row, 'id');
+            }
+
+            $matches = $booking['status'] === BookingStatus::PendingPayment->value && $minorAmount === Money::toMinor($booking['total_amount']);
+
+            if ($matches) {
+                $this->markPaid($booking, 'Online payment received', $actorId);
+
+                return;
+            }
+
+            $this->flagUnexpected($booking, $actorId);
+        });
+        $this->notifier->sendFor($bookingId);
+    }
+
+    /** Records a UPI or bank transfer that an operator has checked. */
+    public function recordManual(int $bookingId, string $reference, int $actorId, ?int $version = null): void
+    {
+        $reference = mb_substr(trim($reference), 0, 190);
+
+        if ($reference === '') {
+            throw new \DomainException('Enter the payment reference.');
+        }
+
+        $this->bookings->transactional(function () use ($bookingId, $reference, $actorId, $version): void {
+            $booking = $this->bookings->lock($bookingId, $version);
+            $this->assertPayable($booking);
+            $used = $this->db->setQuery(
+                'SELECT b.reference FROM #__kaar_payments p INNER JOIN #__kaar_bookings b ON b.id = p.booking_id WHERE p.provider = ' . $this->db->quote('manual')
+                . ' AND p.provider_payment_id = ' . $this->db->quote($reference)
+            )->loadResult();
+
+            if ($used) {
+                throw new \DomainException('This payment reference is already recorded on booking ' . $used . '.');
+            }
+
+            $this->insert($bookingId, 'manual', '', $reference, 'manual:' . hash('sha256', $reference), $booking['total_amount'], (string) $booking['currency'], 'verified');
+            $this->markPaid($booking, 'Payment recorded: ' . $reference, $actorId);
+            $this->bookings->audit($bookingId, $actorId, 'booking.manual_payment_recorded');
+        });
+        $this->notifier->sendFor($bookingId);
+    }
+
+    /** @param array<string, mixed> $booking */
+    private function markPaid(array $booking, string $reason, int $actorId): void
+    {
+        $booking = $this->bookings->transition($booking, BookingStatus::PaidPendingConfirmation, $actorId, $reason, ['payment_status' => 'paid']);
+        $this->notifier->queue($booking, 'booking.paid', 'customer');
+        $this->notifier->queue($booking, 'booking.paid', 'operator');
+    }
+
+    /** @param array<string, mixed> $booking */
+    private function flagUnexpected(array $booking, int $actorId): void
+    {
+        $alreadyPaid = $booking['payment_status'] === 'paid';
+        $closed = in_array($booking['status'], ['cancelled', 'rejected', 'no_show', 'completed'], true);
+        [$code, $details] = match (true) {
+            $alreadyPaid => ['duplicate_payment', 'The customer paid more than once. Refund the extra payment, then mark this as handled.'],
+            $closed => ['payment_after_close', 'A payment arrived after this booking was closed. Refund it, then mark this as handled.'],
+            default => ['payment_mismatch', 'The customer paid an earlier price. Agree the difference or refund it, then mark this as handled.'],
+        };
+        $fields = ['attention_code' => $code, 'attention_details' => $details];
+
+        if ($closed) {
+            $fields['payment_status'] = 'paid';
+        }
+
+        $booking = $this->bookings->update($booking, $fields, $actorId);
+        $this->bookings->history((int) $booking['id'], (string) $booking['status'], (string) $booking['status'], $actorId, $details);
+        $this->notifier->queue($booking, 'booking.payment_attention', 'operator');
+    }
+
+    /** @param array<string, mixed> $booking */
+    private function assertPayable(array $booking): void
+    {
+        if ($booking['status'] !== BookingStatus::PendingPayment->value || Money::toMinor($booking['total_amount']) < 100) {
+            throw new \DomainException('This booking is not waiting for a payment.');
+        }
+    }
+
+    private function orderId(string $key): string
+    {
+        return (string) $this->db->setQuery('SELECT provider_order_id FROM #__kaar_payments WHERE idempotency_key = ' . $this->db->quote($key))->loadResult();
+    }
+
+    /** @return array<string, mixed>|null */
+    private function paymentByOrder(string $orderId, bool $lock = false): ?array
+    {
+        if ($orderId === '') {
+            return null;
+        }
+
+        return $this->db->setQuery(
+            'SELECT * FROM #__kaar_payments WHERE provider = ' . $this->db->quote('razorpay') . ' AND provider_order_id = ' . $this->db->quote($orderId) . ($lock ? ' FOR UPDATE' : '')
+        )->loadAssoc() ?: null;
+    }
+
+    private function insert(int $bookingId, string $provider, string $orderId, string $paymentId, string $key, string $amount, string $currency, string $status): void
+    {
+        $now = gmdate('Y-m-d H:i:s');
+        $row = (object) [
+            'booking_id' => $bookingId, 'provider' => $provider, 'provider_order_id' => $orderId, 'provider_payment_id' => $paymentId,
+            'idempotency_key' => $key, 'amount' => $amount, 'currency' => $currency, 'status' => $status,
+            'verified_at' => $status === 'created' ? null : $now, 'created' => $now, 'modified' => null,
+        ];
+        $this->db->insertObject('#__kaar_payments', $row, 'id');
+    }
+}

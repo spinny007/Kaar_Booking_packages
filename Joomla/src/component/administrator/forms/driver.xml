@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<form>
+    <fieldset name="details">
+        <field name="id" type="hidden" default="0" filter="integer" />
+        <field name="display_name" type="text" label="COM_KAARBOOKING_DRIVER_NAME" required="true" maxlength="190" />
+        <field name="phone" type="tel" label="COM_KAARBOOKING_PHONE" required="true" maxlength="40" />
+        <field name="email" type="email" label="JGLOBAL_EMAIL" maxlength="190" validate="email" />
+        <field name="licence_number" type="text" label="COM_KAARBOOKING_LICENCE_NUMBER" maxlength="40" autocomplete="off" description="COM_KAARBOOKING_LICENCE_NUMBER_DESC" />
+        <field name="date_of_birth" type="calendar" label="COM_KAARBOOKING_DATE_OF_BIRTH" required="true" format="%Y-%m-%d" filter="string" />
+        <field name="company_id" type="sql" label="COM_KAARBOOKING_OWNER" query="SELECT id, name FROM #__kaar_companies WHERE status = 'active' ORDER BY name" key_field="id" value_field="name" filter="integer">
+            <option value="">COM_KAARBOOKING_OPERATOR_OWNED</option>
+        </field>
+        <field name="user_id" type="user" label="COM_KAARBOOKING_JOOMLA_ACCOUNT" filter="integer" />
+        <field name="image" type="file" label="COM_KAARBOOKING_IMAGE" accept="image/jpeg,image/png,image/webp" />
+    </fieldset>
+</form>

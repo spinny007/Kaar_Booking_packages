@@ -24,6 +24,7 @@ final class KaarBooking extends CMSPlugin implements SubscriberInterface
 
     private const TASKS_MAP = [
         'kaarbooking.compliance' => ['langConstPrefix' => 'PLG_TASK_KAARBOOKING_COMPLIANCE', 'method' => 'runCompliance', 'form' => ''],
+        'kaarbooking.notifications' => ['langConstPrefix' => 'PLG_TASK_KAARBOOKING_NOTIFICATIONS', 'method' => 'runNotifications', 'form' => ''],
         'kaarbooking.cleanup' => ['langConstPrefix' => 'PLG_TASK_KAARBOOKING_CLEANUP', 'method' => 'runCleanup', 'form' => ''],
     ];
 
@@ -51,6 +52,20 @@ final class KaarBooking extends CMSPlugin implements SubscriberInterface
             return Status::OK;
         } catch (\Throwable $error) {
             Log::add('Kaar Booking compliance task failed: ' . $error->getMessage(), Log::ERROR, 'kaarbooking');
+
+            return Status::KNOCKOUT;
+        }
+    }
+
+    /** Sends compliance reminders and retries messages that could not be sent straight away. */
+    private function runNotifications(ExecuteTaskEvent $event): int
+    {
+        try {
+            $this->getApplication()->bootComponent('com_kaarbooking')->services()->notifier()->sendDue();
+
+            return Status::OK;
+        } catch (\Throwable $error) {
+            Log::add('Kaar Booking message task failed: ' . $error->getMessage(), Log::ERROR, 'kaarbooking');
 
             return Status::KNOCKOUT;
         }

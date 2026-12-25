@@ -1,32 +1,123 @@
 <?php
+
 declare(strict_types=1);
+
 namespace KaarBooking\Component\KaarBooking\Administrator\Infrastructure\Payment;
+
 defined('_JEXEC') or die;
+
 use Joomla\CMS\Http\HttpFactory;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Payment\PaymentGatewayInterface;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Payment\RazorpaySignature;
+
 final class RazorpayGateway implements PaymentGatewayInterface
 {
-    public function __construct(private readonly string $keyId,private readonly string $keySecret,private readonly string $webhookSecret){}
-    public static function fromEnvironment(string $keyId):self{return new self($keyId,(string)getenv('KAAR_RAZORPAY_KEY_SECRET'),(string)getenv('KAAR_RAZORPAY_WEBHOOK_SECRET'));}
-    public function publicKey():string{return $this->keyId;}
-    public function createOrder(string $bookingReference,string $idempotencyKey,int $minorAmount,string $currency):array
-    {
-        if($minorAmount<100||strtoupper($currency)!=='INR')throw new \DomainException('Razorpay orders require a valid INR amount.');
-        return $this->request('POST','orders',['amount'=>$minorAmount,'currency'=>'INR','receipt'=>mb_substr($bookingReference,0,40),'notes'=>['booking_reference'=>$bookingReference,'idempotency_key'=>$idempotencyKey]]);
+    private const API_BASE = 'https://api.razorpay.com/v1/';
+
+    public function __construct(
+        private readonly string $keyId,
+        private readonly string $keySecret,
+        private readonly string $webhookSecret,
+        private readonly string $apiBase = self::API_BASE
+    ) {
     }
-    public function verifyWebhook(string $rawBody,array $headers):array
+
+    /** KAAR_RAZORPAY_API_BASE exists for automated tests and is honoured only for a loopback address. */
+    public static function fromEnvironment(string $keyId): self
     {
-        $signature=(string)($headers['X-Razorpay-Signature']??$headers['x-razorpay-signature']??'');if(!RazorpaySignature::webhook($rawBody,$this->webhookSecret,$signature))throw new \RuntimeException('Invalid Razorpay webhook signature.',401);$payload=json_decode($rawBody,true,64,JSON_THROW_ON_ERROR);if(!is_array($payload)||empty($payload['event']))throw new \UnexpectedValueException('Invalid Razorpay webhook payload.');return $payload;
+        $override = (string) getenv('KAAR_RAZORPAY_API_BASE');
+        $base = preg_match('~^http://127\.0\.0\.1:\d+/$~', $override) === 1 ? $override : self::API_BASE;
+
+        return new self($keyId, (string) getenv('KAAR_RAZORPAY_KEY_SECRET'), (string) getenv('KAAR_RAZORPAY_WEBHOOK_SECRET'), $base);
     }
-    public function verifyCheckout(string $storedOrderId,string $paymentId,string $signature):bool{return RazorpaySignature::checkout($storedOrderId,$paymentId,$this->keySecret,$signature);}
-    public function fetchPayment(string $paymentId):array{return $this->request('GET','payments/'.rawurlencode($paymentId));}
-    public function refund(string $paymentReference,int $minorAmount,string $idempotencyKey):array
+
+    public function isConfigured(): bool
     {
-        if($minorAmount<1)throw new \DomainException('Refund amount must be positive.');return $this->request('POST','payments/'.rawurlencode($paymentReference).'/refund',['amount'=>$minorAmount,'notes'=>['idempotency_key'=>$idempotencyKey]]);
+        return $this->keyId !== '' && $this->keySecret !== '';
     }
-    private function request(string $method,string $path,?array $body=null):array
+
+    public function publicKey(): string
     {
-        if($this->keyId===''||$this->keySecret==='')throw new \RuntimeException('Razorpay server credentials are not configured.');$headers=['Authorization'=>'Basic '.base64_encode($this->keyId.':'.$this->keySecret),'Accept'=>'application/json'];$data=null;if($body!==null){$headers['Content-Type']='application/json';$data=json_encode($body,JSON_THROW_ON_ERROR);}$http=HttpFactory::getHttp(['timeout'=>20]);$response=$http->request($method,'https://api.razorpay.com/v1/'.$path,$data,$headers,20);$decoded=json_decode((string)$response->body,true);if($response->code<200||$response->code>=300||!is_array($decoded))throw new \RuntimeException('Razorpay request failed with HTTP '.$response->code.'.');return $decoded;
+        return $this->keyId;
+    }
+
+    public function createOrder(string $bookingReference, string $idempotencyKey, int $minorAmount, string $currency): array
+    {
+        if ($minorAmount < 100 || strtoupper($currency) !== 'INR') {
+            throw new \DomainException('Razorpay orders require a valid INR amount.');
+        }
+
+        return $this->request('POST', 'orders', [
+            'amount' => $minorAmount,
+            'currency' => 'INR',
+            'receipt' => mb_substr($bookingReference, 0, 40),
+            'notes' => ['booking_reference' => $bookingReference, 'idempotency_key' => $idempotencyKey],
+        ]);
+    }
+
+    public function verifyCheckout(string $storedOrderId, string $paymentId, string $signature): bool
+    {
+        return RazorpaySignature::checkout($storedOrderId, $paymentId, $this->keySecret, $signature);
+    }
+
+    public function fetchPayment(string $paymentId): array
+    {
+        return $this->request('GET', 'payments/' . rawurlencode($paymentId));
+    }
+
+    public function verifyWebhook(string $rawBody, array $headers): array
+    {
+        $signature = (string) ($headers['X-Razorpay-Signature'] ?? $headers['x-razorpay-signature'] ?? '');
+
+        if (!RazorpaySignature::webhook($rawBody, $this->webhookSecret, $signature)) {
+            throw new \RuntimeException('Invalid Razorpay webhook signature.', 401);
+        }
+
+        $payload = json_decode($rawBody, true, 64, JSON_THROW_ON_ERROR);
+
+        if (!is_array($payload) || empty($payload['event'])) {
+            throw new \UnexpectedValueException('Invalid Razorpay webhook payload.');
+        }
+
+        return $payload;
+    }
+
+    public function refund(string $paymentReference, int $minorAmount, string $idempotencyKey): array
+    {
+        if ($minorAmount < 1) {
+            throw new \DomainException('Refund amount must be positive.');
+        }
+
+        return $this->request('POST', 'payments/' . rawurlencode($paymentReference) . '/refund', ['amount' => $minorAmount, 'notes' => ['idempotency_key' => $idempotencyKey]]);
+    }
+
+    /**
+     * @param array<string, mixed>|null $body
+     * @return array<string, mixed>
+     */
+    private function request(string $method, string $path, ?array $body = null): array
+    {
+        if (!$this->isConfigured()) {
+            throw new \RuntimeException('Razorpay server credentials are not configured.');
+        }
+
+        $headers = ['Authorization' => 'Basic ' . base64_encode($this->keyId . ':' . $this->keySecret), 'Accept' => 'application/json'];
+        $data = null;
+
+        if ($body !== null) {
+            $headers['Content-Type'] = 'application/json';
+            $data = json_encode($body, JSON_THROW_ON_ERROR);
+        }
+
+        $http = HttpFactory::getHttp();
+        $response = $method === 'GET' ? $http->get($this->apiBase . $path, $headers, 20) : $http->post($this->apiBase . $path, $data, $headers, 20);
+        $status = $response->getStatusCode();
+        $decoded = json_decode((string) $response->getBody(), true);
+
+        if ($status < 200 || $status >= 300 || !is_array($decoded)) {
+            throw new \RuntimeException('Razorpay request failed with HTTP ' . $status . '.');
+        }
+
+        return $decoded;
     }
 }

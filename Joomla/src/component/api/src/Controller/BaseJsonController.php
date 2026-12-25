@@ -2,6 +2,7 @@
 namespace KaarBooking\Component\KaarBooking\Api\Controller;
 defined('_JEXEC') or die;
 use Joomla\CMS\MVC\Controller\BaseController;
+use KaarBooking\Component\KaarBooking\Administrator\Extension\Services;
 abstract class BaseJsonController extends BaseController
 {
     protected const API_VERSION = 'v1';
@@ -29,7 +30,13 @@ abstract class BaseJsonController extends BaseController
             $data = ['data'=>$data,'meta'=>array_merge(['apiVersion'=>self::API_VERSION,'requestId'=>$requestId],$meta)];
         }
 
-        http_response_code($status); echo json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR); $this->app->close();
+        $body = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+        http_response_code($status);
+
+        // close() ends the request before Joomla would send these itself.
+        $this->app->sendHeaders();
+        echo $body;
+        $this->app->close();
     }
 
     protected function respondCollection(array $items, ?int $total=null): never
@@ -39,9 +46,36 @@ abstract class BaseJsonController extends BaseController
         $this->respond(['data'=>$items],200,['pagination'=>['limit'=>$limit,'offset'=>$offset,'count'=>count($items),'total'=>$total]]);
     }
 
+    /** Accepts a Kaar access token. Joomla's API login is not involved, so the token works on Kaar routes only. */
     protected function requireAuthenticated(): void
     {
-        if ($this->app->getIdentity()->guest) { $this->respond(['code'=>'authentication_required','message'=>'Authentication required'],401); }
+        $server = $this->input->server;
+        $header = $server->getString('HTTP_AUTHORIZATION', '') ?: $server->getString('REDIRECT_HTTP_AUTHORIZATION', '');
+        $user = $this->services()->apiSessions()->user($header);
+
+        if (!$user) {
+            $this->app->setHeader('WWW-Authenticate', 'Bearer', true);
+            $this->respond(['code' => 'authentication_required', 'message' => 'Authentication required'], 401);
+        }
+
+        $this->app->loadIdentity($user);
+    }
+
+    /** @return array<string, mixed> */
+    protected function jsonBody(): array
+    {
+        $data = json_decode(file_get_contents('php://input') ?: '{}', true, 32);
+
+        if (!is_array($data)) {
+            $this->respond(['code' => 'invalid_json', 'message' => 'The request body must be valid JSON.'], 400);
+        }
+
+        return $data;
+    }
+
+    protected function services(): Services
+    {
+        return $this->app->bootComponent('com_kaarbooking')->services();
     }
 
     protected function page(): array

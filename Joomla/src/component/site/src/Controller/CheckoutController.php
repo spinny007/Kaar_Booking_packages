@@ -12,6 +12,7 @@ use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\Session\Session;
 use Joomla\Database\DatabaseInterface;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\BookingAccess;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\BookingReference;
 
 final class CheckoutController extends BaseController
@@ -53,11 +54,8 @@ final class CheckoutController extends BaseController
 
         $manifest = $this->parsePassengers($this->input->post->getString('passenger_details', ''));
 
-        try {
-            $departure = new \DateTimeImmutable($this->input->post->getString('departure_at', ''), new \DateTimeZone('UTC'));
-        } catch (\Throwable) {
-            throw new \DomainException('Valid future departure is required.');
-        }
+        $services = $this->app->bootComponent('com_kaarbooking')->services();
+        $departure = $services->time()->parse($this->input->post->getString('departure_at', ''));
 
         if ($departure <= new \DateTimeImmutable('now', new \DateTimeZone('UTC'))) {
             throw new \DomainException('Departure must be in the future.');
@@ -86,14 +84,12 @@ final class CheckoutController extends BaseController
 
         $params = ComponentHelper::getParams('com_kaarbooking');
         $taxPercent = max(0, min(100, (float) $params->get('tax_percent', 0)));
-        $depositPercent = max(1, min(100, (float) $params->get('deposit_percent', 100)));
         $tax = round($subtotal * $taxPercent / 100, 2);
         $grandTotal = round($subtotal + $tax, 2);
-        $payableNow = round($grandTotal * $depositPercent / 100, 2);
-        $snapshot = ['version' => 1, 'lines' => $lines, 'subtotal' => $subtotal, 'taxPercent' => $taxPercent, 'tax' => $tax, 'grandTotal' => $grandTotal, 'depositPercent' => $depositPercent, 'payableNow' => $payableNow, 'balanceAfterPayment' => $grandTotal - $payableNow, 'currency' => 'INR', 'billing' => $billing, 'passengers' => $manifest, 'termsAcceptedAt' => Factory::getDate()->toSql()];
+        $snapshot = ['version' => 1, 'lines' => $lines, 'subtotal' => $subtotal, 'taxPercent' => $taxPercent, 'tax' => $tax, 'grandTotal' => $grandTotal, 'currency' => 'INR', 'billing' => $billing, 'passengers' => $manifest, 'termsAcceptedAt' => Factory::getDate()->toSql()];
         $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
         $reference = BookingReference::generate($now);
-        $booking = (object) ['reference' => $reference, 'source' => 'website', 'product_type' => 'package_cart', 'service_type' => 'tour_package', 'customer_id' => null, 'customer_name' => mb_substr($name, 0, 190), 'customer_email' => mb_substr($email, 0, 190), 'customer_phone' => mb_substr($phone, 0, 40), 'package_id' => (int) $rows[0]['id'], 'departure_id' => null, 'vehicle_type_id' => null, 'origin_text' => trim($this->input->post->getString('pickup_point', '')), 'destination_text' => '', 'stops_json' => '[]', 'departure_at' => $departure->format('Y-m-d H:i:s'), 'return_at' => null, 'passengers' => count($manifest), 'driver_mode' => 'with_driver', 'status' => 'pending_payment', 'payment_status' => 'unpaid', 'pricing_snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR), 'total_amount' => $payableNow, 'currency' => 'INR', 'admin_notes' => 'DOB verified as adult during checkout: ' . $dob, 'attention_code' => null, 'attention_details' => null, 'created_by' => (int) $this->app->getIdentity()->id, 'created' => $now->format('Y-m-d H:i:s'), 'modified_by' => 0, 'modified' => null, 'version' => 1];
+        $booking = (object) ['reference' => $reference, 'source' => 'website', 'product_type' => 'package_cart', 'service_type' => 'tour_package', 'customer_id' => null, 'customer_name' => mb_substr($name, 0, 190), 'customer_email' => mb_substr($email, 0, 190), 'customer_phone' => mb_substr($phone, 0, 40), 'package_id' => (int) $rows[0]['id'], 'departure_id' => null, 'vehicle_type_id' => null, 'origin_text' => trim($this->input->post->getString('pickup_point', '')), 'destination_text' => '', 'stops_json' => '[]', 'departure_at' => $departure->format('Y-m-d H:i:s'), 'return_at' => null, 'passengers' => count($manifest), 'driver_mode' => 'with_driver', 'status' => 'pending_payment', 'payment_status' => 'unpaid', 'pricing_snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR), 'total_amount' => $grandTotal, 'currency' => 'INR', 'access_nonce' => BookingAccess::newNonce(), 'admin_notes' => 'DOB verified as adult during checkout: ' . $dob, 'attention_code' => null, 'attention_details' => null, 'created_by' => (int) $this->app->getIdentity()->id, 'created' => $now->format('Y-m-d H:i:s'), 'modified_by' => 0, 'modified' => null, 'version' => 1];
         $db->transactionStart();
 
         try {
@@ -104,19 +100,21 @@ final class CheckoutController extends BaseController
                 $db->insertObject('#__kaar_booking_passengers', $passenger, 'id');
             }
 
-            $quote = (object) ['public_token' => $this->uuid(), 'customer_id' => null, 'product_type' => 'package_cart', 'pricing_snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR), 'total_amount' => $payableNow, 'currency' => 'INR', 'expires_at' => $now->modify('+' . max(5, (int) $params->get('hold_minutes', 15)) . ' minutes')->format('Y-m-d H:i:s'), 'created' => $now->format('Y-m-d H:i:s')];
+            $quote = (object) ['booking_id' => (int) $booking->id, 'public_token' => $this->uuid(), 'customer_id' => null, 'product_type' => 'package_cart', 'pricing_snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR), 'total_amount' => $grandTotal, 'currency' => 'INR', 'expires_at' => $now->modify('+' . max(1, (int) $params->get('quote_valid_hours', 48)) . ' hours')->format('Y-m-d H:i:s'), 'created' => $now->format('Y-m-d H:i:s')];
             $db->insertObject('#__kaar_quotes', $quote, 'id');
             $history = (object) ['booking_id' => $booking->id, 'from_status' => null, 'to_status' => 'pending_payment', 'actor_id' => (int) $this->app->getIdentity()->id, 'reason' => 'Checkout created with immutable pricing snapshot', 'correlation_id' => bin2hex(random_bytes(12)), 'created' => $now->format('Y-m-d H:i:s')];
             $db->insertObject('#__kaar_booking_history', $history);
+            $saved = $services->bookings()->find((int) $booking->id);
+            $services->notifier()->queue($saved, 'booking.quoted', 'customer');
             $db->transactionCommit();
         } catch (\Throwable $error) {
             $db->transactionRollback();
             throw $error;
         }
 
-        $this->app->getSession()->set('kaar.checkout.booking_id', (int) $booking->id);
+        $services->notifier()->sendFor((int) $booking->id);
         $this->app->getSession()->clear('kaar.cart');
-        $this->setRedirect(Route::_('index.php?option=com_kaarbooking&view=booking&reference=' . rawurlencode($reference), false));
+        $this->setRedirect(Route::_('index.php?option=com_kaarbooking&view=trip&' . http_build_query($services->links()->query($saved)), false));
     }
 
     /** @return list<array{name:string,dateOfBirth:string,type:string}> */

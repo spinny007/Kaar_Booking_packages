@@ -45,14 +45,14 @@ $paymentLabels = [
     'failed' => Text::_('COM_KAARBOOKING_PAYMENT_FAILED'),
     'refunded' => Text::_('COM_KAARBOOKING_PAYMENT_REFUNDED'),
 ];
-$transitions = [
-    'pending_admin_review' => ['quoted', 'pending_payment', 'rejected', 'cancelled'],
-    'quoted' => ['pending_payment', 'cancelled'],
-    'pending_payment' => ['cancelled'],
-    'paid_pending_confirmation' => ['confirmed', 'rejected', 'cancelled'],
-    'confirmed' => ['cancelled'],
-    'allocated' => ['in_progress', 'cancelled', 'no_show'],
-    'in_progress' => ['completed', 'cancelled'],
+$nextActions = [
+    'pending_admin_review' => 'COM_KAARBOOKING_SET_PRICE',
+    'quoted' => 'COM_KAARBOOKING_SET_PRICE',
+    'pending_payment' => 'COM_KAARBOOKING_NEXT_PAYMENT',
+    'paid_pending_confirmation' => 'COM_KAARBOOKING_CONFIRM_ASSIGN',
+    'confirmed' => 'COM_KAARBOOKING_CONFIRM_ASSIGN',
+    'allocated' => 'COM_KAARBOOKING_START_TRIP',
+    'in_progress' => 'COM_KAARBOOKING_COMPLETE_TRIP',
 ];
 ?>
 <div class="container-fluid kaar-booking">
@@ -74,9 +74,9 @@ $transitions = [
         <?php endforeach; ?>
     </div>
 
-    <div class="card mb-4">
+    <details class="card mb-4" id="phone-booking">
+        <summary class="card-header h4"><?php echo Text::_('COM_KAARBOOKING_PHONE_BOOKING_TITLE'); ?></summary>
         <div class="card-body">
-            <h2 class="h4"><?php echo Text::_('COM_KAARBOOKING_PHONE_BOOKING_TITLE'); ?></h2>
             <p class="text-muted"><?php echo Text::_('COM_KAARBOOKING_PHONE_BOOKING_DESCRIPTION'); ?></p>
             <form action="<?php echo Route::_('index.php?option=com_kaarbooking&task=booking.createPhone'); ?>" method="post" class="row g-3">
                 <div class="col-md-3"><label class="form-label" for="kb-customer-name"><?php echo Text::_('COM_KAARBOOKING_CUSTOMER_NAME'); ?></label><input id="kb-customer-name" class="form-control" name="customer_name" required></div>
@@ -84,20 +84,20 @@ $transitions = [
                 <div class="col-md-3"><label class="form-label" for="kb-customer-email"><?php echo Text::_('JGLOBAL_EMAIL'); ?></label><input id="kb-customer-email" class="form-control" type="email" name="customer_email"></div>
                 <div class="col-md-2"><label class="form-label" for="kb-product"><?php echo Text::_('COM_KAARBOOKING_PRODUCT'); ?></label><select id="kb-product" class="form-select" name="product_type"><option value="vehicle"><?php echo Text::_('COM_KAARBOOKING_PRODUCT_VEHICLE'); ?></option><option value="package"><?php echo Text::_('COM_KAARBOOKING_PRODUCT_PACKAGE'); ?></option></select></div>
                 <div class="col-md-2"><label class="form-label" for="kb-departure"><?php echo Text::_('COM_KAARBOOKING_DEPARTURE'); ?></label><input id="kb-departure" class="form-control" type="datetime-local" name="departure_at" required></div>
+                <div class="col-md-2"><label class="form-label" for="kb-return"><?php echo Text::_('COM_KAARBOOKING_RETURN'); ?></label><input id="kb-return" class="form-control" type="datetime-local" name="return_at"></div>
                 <div class="col-md-3"><label class="form-label" for="kb-vehicle-type"><?php echo Text::_('COM_KAARBOOKING_VEHICLE_TYPE'); ?></label><select id="kb-vehicle-type" class="form-select" name="vehicle_type_id"><option value=""><?php echo Text::_('COM_KAARBOOKING_SELECT_OPTION'); ?></option><?php foreach ($this->types as $type) : ?><option value="<?php echo (int) $type['id']; ?>"><?php echo $escape($type['title']); ?></option><?php endforeach; ?></select></div>
                 <div class="col-md-3"><label class="form-label" for="kb-package"><?php echo Text::_('COM_KAARBOOKING_TOUR_PACKAGE'); ?></label><select id="kb-package" class="form-select" name="package_id"><option value=""><?php echo Text::_('COM_KAARBOOKING_SELECT_OPTION'); ?></option><?php foreach ($this->packages as $package) : ?><option value="<?php echo (int) $package['id']; ?>"><?php echo $escape($package['title']); ?></option><?php endforeach; ?></select></div>
                 <div class="col-md-2"><label class="form-label" for="kb-service"><?php echo Text::_('COM_KAARBOOKING_SERVICE_TYPE'); ?></label><select id="kb-service" class="form-select" name="service_type"><?php foreach ($serviceLabels as $value => $label) : ?><option value="<?php echo $escape($value); ?>"><?php echo $escape($label); ?></option><?php endforeach; ?></select></div>
                 <div class="col-md-2"><label class="form-label" for="kb-driver-mode"><?php echo Text::_('COM_KAARBOOKING_DRIVER_MODE'); ?></label><select id="kb-driver-mode" class="form-select" name="driver_mode"><option value="with_driver"><?php echo Text::_('COM_KAARBOOKING_WITH_DRIVER'); ?></option><option value="self_drive"><?php echo Text::_('COM_KAARBOOKING_SELF_DRIVE'); ?></option></select></div>
                 <div class="col-md-1"><label class="form-label" for="kb-passengers"><?php echo Text::_('COM_KAARBOOKING_PASSENGERS'); ?></label><input id="kb-passengers" class="form-control" type="number" min="1" name="passengers" value="1"></div>
-                <div class="col-md-3"><label class="form-label" for="kb-origin"><?php echo Text::_('COM_KAARBOOKING_ORIGIN'); ?></label><input id="kb-origin" class="form-control" name="origin_text"></div>
+                <div class="col-md-3"><label class="form-label" for="kb-origin"><?php echo Text::_('COM_KAARBOOKING_ORIGIN'); ?></label><input id="kb-origin" class="form-control" name="origin_text" required></div>
                 <div class="col-md-3"><label class="form-label" for="kb-destination"><?php echo Text::_('COM_KAARBOOKING_DESTINATION'); ?></label><input id="kb-destination" class="form-control" name="destination_text"></div>
-                <div class="col-md-2"><label class="form-label" for="kb-amount"><?php echo Text::_('COM_KAARBOOKING_QUOTED_AMOUNT'); ?></label><input id="kb-amount" class="form-control" type="number" min="0" step=".01" name="total_amount"></div>
                 <div class="col-md-3"><label class="form-label" for="kb-notes"><?php echo Text::_('COM_KAARBOOKING_CALL_NOTES'); ?></label><input id="kb-notes" class="form-control" name="admin_notes"></div>
                 <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary w-100"><?php echo Text::_('COM_KAARBOOKING_CREATE_BOOKING'); ?></button></div>
                 <?php echo HTMLHelper::_('form.token'); ?>
             </form>
         </div>
-    </div>
+    </details>
 
     <form method="get" class="card card-body mb-3">
         <input type="hidden" name="option" value="com_kaarbooking">
@@ -125,34 +125,14 @@ $transitions = [
                 $bookingAllocations = $this->allocations[$bookingId] ?? [];
             ?>
                 <tr>
-                    <td><strong><?php echo $escape($item['reference']); ?></strong><br><small><?php echo $escape($sourceLabels[(string) $item['source']] ?? (string) $item['source']); ?></small></td>
+                    <td><a href="<?php echo Route::_('index.php?option=com_kaarbooking&view=booking&id=' . $bookingId); ?>"><strong><?php echo $escape($item['reference']); ?></strong></a><br><small><?php echo $escape($sourceLabels[(string) $item['source']] ?? (string) $item['source']); ?></small></td>
                     <td><?php echo $escape($item['customer_name']); ?><br><small><?php echo $escape($item['customer_phone']); ?></small></td>
                     <td><?php echo $escape($serviceLabels[(string) $item['service_type']] ?? (string) $item['service_type']); ?><br><small><?php echo $escape(trim((string) $item['origin_text'] . ' → ' . (string) $item['destination_text'])); ?></small></td>
-                    <td><?php echo $escape($item['departure_at']); ?></td>
-                    <td><span class="badge bg-info text-dark"><?php echo $escape($statusLabels[$currentStatus] ?? $currentStatus); ?></span><?php if (!empty($item['attention_code'])) : ?><br><span class="badge bg-warning text-dark mt-1"><?php echo Text::_('COM_KAARBOOKING_RESOURCE_COMPLIANCE_REVIEW'); ?></span><?php endif; ?></td>
+                    <td><?php echo $escape($this->time->display((string) $item['departure_at'])); ?></td>
+                    <td><span class="kaar-badge"><?php echo $escape($statusLabels[$currentStatus] ?? $currentStatus); ?></span><?php if (!empty($item['attention_code'])) : ?><br><span class="kaar-badge kaar-badge--warning"><?php echo Text::_('COM_KAARBOOKING_ATTENTION_' . strtoupper((string) $item['attention_code'])); ?></span><?php endif; ?></td>
                     <td><?php echo $escape($paymentLabels[(string) $item['payment_status']] ?? (string) $item['payment_status']); ?><br><small><?php echo $escape($item['currency']); ?> <?php echo number_format((float) $item['total_amount'], 2); ?></small></td>
                     <td><?php echo $escape($bookingAllocations['vehicle']['resource_label'] ?? Text::_('COM_KAARBOOKING_UNASSIGNED')); ?><br><small><?php echo $escape($bookingAllocations['driver']['resource_label'] ?? ($item['driver_mode'] === 'self_drive' ? Text::_('COM_KAARBOOKING_SELF_DRIVE') : Text::_('COM_KAARBOOKING_NO_DRIVER'))); ?></small></td>
-                    <td>
-                        <?php if ($currentStatus === 'confirmed') : ?>
-                            <form action="<?php echo Route::_('index.php?option=com_kaarbooking&task=booking.allocate'); ?>" method="post" class="vstack gap-2 mb-2">
-                                <select name="vehicle_id" class="form-select form-select-sm" required><option value=""><?php echo Text::_('COM_KAARBOOKING_SELECT_VEHICLE'); ?></option><?php foreach ($this->vehicles as $vehicle) : ?><option value="<?php echo (int) $vehicle['id']; ?>"><?php echo $escape($vehicle['registration_number'] . ' — ' . $vehicle['type_title'] . ' — ' . $vehicle['compliance_status']); ?></option><?php endforeach; ?></select>
-                                <?php if ($item['driver_mode'] !== 'self_drive') : ?><select name="driver_id" class="form-select form-select-sm" required><option value=""><?php echo Text::_('COM_KAARBOOKING_SELECT_DRIVER'); ?></option><?php foreach ($this->drivers as $driver) : ?><option value="<?php echo (int) $driver['id']; ?>"><?php echo $escape($driver['display_name'] . ' — ' . $driver['compliance_status']); ?></option><?php endforeach; ?></select><?php endif; ?>
-                                <input type="hidden" name="id" value="<?php echo $bookingId; ?>"><input name="reason" class="form-control form-control-sm" placeholder="<?php echo Text::_('COM_KAARBOOKING_ALLOCATION_NOTES'); ?>"><button class="btn btn-success btn-sm"><?php echo Text::_('COM_KAARBOOKING_ALLOCATE'); ?></button><?php echo HTMLHelper::_('form.token'); ?>
-                            </form>
-                        <?php endif; ?>
-
-                        <?php if (!empty($transitions[$currentStatus])) : ?>
-                            <form action="<?php echo Route::_('index.php?option=com_kaarbooking&task=booking.transition'); ?>" method="post" class="vstack gap-2">
-                                <input type="hidden" name="id" value="<?php echo $bookingId; ?>">
-                                <select name="status" class="form-select form-select-sm"><?php foreach ($transitions[$currentStatus] as $next) : ?><option value="<?php echo $escape($next); ?>"><?php echo $escape($statusLabels[$next] ?? $next); ?></option><?php endforeach; ?></select>
-                                <input name="reason" class="form-control form-control-sm" placeholder="<?php echo Text::_('COM_KAARBOOKING_REASON'); ?>"><button class="btn btn-primary btn-sm"><?php echo Text::_('COM_KAARBOOKING_APPLY'); ?></button><?php echo HTMLHelper::_('form.token'); ?>
-                            </form>
-                        <?php endif; ?>
-
-                        <?php if ($currentStatus === 'pending_payment' && (float) $item['total_amount'] > 0) : ?>
-                            <form action="<?php echo Route::_('index.php?option=com_kaarbooking&task=booking.verifyManualPayment'); ?>" method="post" class="vstack gap-2 mt-2"><input type="hidden" name="id" value="<?php echo $bookingId; ?>"><input class="form-control form-control-sm" name="payment_reference" required placeholder="<?php echo Text::_('COM_KAARBOOKING_PAYMENT_REFERENCE'); ?>"><button class="btn btn-outline-success btn-sm"><?php echo Text::_('COM_KAARBOOKING_VERIFY_MANUAL_PAYMENT'); ?></button><?php echo HTMLHelper::_('form.token'); ?></form>
-                        <?php endif; ?>
-                    </td>
+                    <td><a class="btn btn-sm <?php echo in_array($currentStatus, ['pending_admin_review', 'paid_pending_confirmation', 'confirmed'], true) || $item['attention_code'] ? 'btn-primary' : 'btn-secondary'; ?>" href="<?php echo Route::_('index.php?option=com_kaarbooking&view=booking&id=' . $bookingId); ?>"><?php echo Text::_($item['attention_code'] ? 'COM_KAARBOOKING_NEXT_ATTENTION' : ($nextActions[$currentStatus] ?? 'COM_KAARBOOKING_VIEW_BOOKING')); ?></a></td>
                 </tr>
             <?php endforeach; ?>
             <?php if (!$this->items) : ?><tr><td colspan="8" class="text-center py-5"><?php echo Text::_('COM_KAARBOOKING_NO_BOOKINGS'); ?></td></tr><?php endif; ?>

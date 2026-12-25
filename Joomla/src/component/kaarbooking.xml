@@ -2,7 +2,7 @@
 <extension type="component" method="upgrade">
     <name>COM_KAARBOOKING</name>
     <element>com_kaarbooking</element>
-    <version>0.9.2</version>
+    <version>0.10.0</version>
     <creationDate>2026-10</creationDate>
     <author>Kaar Booking</author>
     <license>GNU General Public License version 2 or later</license>
@@ -49,10 +49,13 @@
             <menu link="option=com_kaarbooking&amp;view=companies">COM_KAARBOOKING_MENU_COMPANIES</menu>
             <menu link="option=com_kaarbooking&amp;view=packages">COM_KAARBOOKING_MENU_PACKAGES</menu>
             <menu link="option=com_kaarbooking&amp;view=kyc">COM_KAARBOOKING_MENU_KYC</menu>
+            <menu link="option=com_kaarbooking&amp;view=vehicletypes">COM_KAARBOOKING_MENU_VEHICLE_TYPES</menu>
+            <menu link="option=com_kaarbooking&amp;view=priceplans">COM_KAARBOOKING_MENU_PRICE_PLANS</menu>
         </submenu>
         <files folder="administrator">
             <folder>services</folder>
             <folder>src</folder>
+            <folder>forms</folder>
             <folder>layouts</folder>
             <folder>tmpl</folder>
             <folder>sql</folder>
@@ -68,5 +71,3 @@
         <language tag="en-GB">en-GB/com_kaarbooking.ini</language>
     </languages>
 </extension>
-
-

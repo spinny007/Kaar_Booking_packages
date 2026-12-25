@@ -1,36 +1,58 @@
 <?php
+
+declare(strict_types=1);
+
 defined('_JEXEC') or die;
+
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
-$tomorrow = (new DateTimeImmutable('tomorrow'))->format('Y-m-d\T09:00');
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Pricing\Money;
+
+/** @var KaarBooking\Component\KaarBooking\Site\View\Booking\HtmlView $this */
+$v = fn (string $name): string => $this->escape((string) ($this->values[$name] ?? ''));
+$services = ['outstation_one_way' => 'ONE_WAY', 'outstation_round_trip' => 'ROUND_TRIP', 'airport' => 'AIRPORT', 'hourly' => 'HOURLY', 'half_day' => 'HALF_DAY', 'full_day' => 'FULL_DAY'];
+$selected = isset($services[$this->values['service_type']]) ? $this->values['service_type'] : 'outstation_one_way';
 ?>
 <div class="kaar-booking kaar-booking__search" data-kaar-booking>
-    <?php if ($this->paymentBooking): ?><section class="kaar-booking__payment" aria-labelledby="kaar-payment-title"><h2 id="kaar-payment-title">Booking <?php echo htmlspecialchars($this->paymentBooking['reference'],ENT_QUOTES,'UTF-8'); ?></h2><?php if($this->paymentBooking['status']==='pending_payment'&&(float)$this->paymentBooking['total_amount']>0): ?><p>Amount due: <strong><?php echo htmlspecialchars($this->paymentBooking['currency'].' '.number_format((float)$this->paymentBooking['total_amount'],2),ENT_QUOTES,'UTF-8'); ?></strong></p><form method="post" action="<?php echo Route::_('index.php?option=com_kaarbooking&task=booking.startRazorpay'); ?>"><button class="kaar-booking__primary">Pay securely with Razorpay</button><?php echo HTMLHelper::_('form.token'); ?></form><?php if($this->manualPayment['enabled']): ?><h3>Or pay manually</h3><?php if($this->manualPayment['qrUrl']): ?><img src="<?php echo htmlspecialchars($this->manualPayment['qrUrl'],ENT_QUOTES,'UTF-8'); ?>" alt="Manual payment QR code" width="280" height="280" loading="lazy"><?php endif; ?><dl><dt>UPI ID</dt><dd><?php echo htmlspecialchars($this->manualPayment['upiId'],ENT_QUOTES,'UTF-8'); ?></dd><dt>Payee</dt><dd><?php echo htmlspecialchars($this->manualPayment['payee'],ENT_QUOTES,'UTF-8'); ?></dd></dl><p><?php echo nl2br(htmlspecialchars($this->manualPayment['instructions'],ENT_QUOTES,'UTF-8')); ?></p><p>Include booking reference <strong><?php echo htmlspecialchars($this->paymentBooking['reference'],ENT_QUOTES,'UTF-8'); ?></strong>. Payment remains unverified until checked by an authorised operator.</p><?php endif; ?><?php else: ?><p>Status: <?php echo htmlspecialchars($this->paymentBooking['status'],ENT_QUOTES,'UTF-8'); ?> / <?php echo htmlspecialchars($this->paymentBooking['payment_status'],ENT_QUOTES,'UTF-8'); ?></p><?php endif; ?></section><?php endif; ?>
-    <?php if($this->razorpay): ?><form data-kaar-razorpay-result method="post" action="<?php echo Route::_('index.php?option=com_kaarbooking&task=booking.verifyRazorpay'); ?>" data-cancel-url="<?php echo htmlspecialchars(Route::_('index.php?option=com_kaarbooking&view=paymentresult&result=cancelled',false),ENT_QUOTES,'UTF-8'); ?>"><input type="hidden" name="razorpay_order_id"><input type="hidden" name="razorpay_payment_id"><input type="hidden" name="razorpay_signature"><?php echo HTMLHelper::_('form.token'); ?></form><?php endif; ?>
+    <h1><?php echo $this->package ? $this->escape($this->package['title']) : Text::_('COM_KAARBOOKING_BOOK_HEADING'); ?></h1>
+    <?php if ($this->package) : ?>
+        <p><?php echo $this->escape($this->package['summary']); ?></p>
+        <p class="kaar-booking__price"><?php echo $this->escape(Money::format(Money::toMinor((string) $this->package['base_price']), (string) $this->package['currency'])); ?><?php echo $this->package['booking_mode'] === 'per_seat' ? ' ' . Text::_('COM_KAARBOOKING_PER_PERSON') : ''; ?></p>
+    <?php endif; ?>
     <form action="<?php echo Route::_('index.php?option=com_kaarbooking&task=booking.submit'); ?>" method="post" class="kaar-booking__form">
-        <fieldset class="kaar-booking__services"><legend class="visually-hidden">Service type</legend>
-            <?php foreach (['outstation_one_way'=>'One-way','outstation_round_trip'=>'Round-trip','airport'=>'Airport','hourly'=>'Hourly','half_day'=>'Half day','full_day'=>'Full day'] as $value=>$label) : ?>
-                <label><input type="radio" name="service_type" value="<?php echo $value; ?>" <?php echo $value === 'outstation_one_way' ? 'checked' : ''; ?>> <span><?php echo $label; ?></span></label>
-            <?php endforeach; ?>
-        </fieldset>
+        <?php if ($this->package) : ?>
+            <input type="hidden" name="package_id" value="<?php echo (int) $this->package['id']; ?>"><input type="hidden" name="service_type" value="tour_package">
+        <?php else : ?>
+            <fieldset class="kaar-booking__services"><legend><?php echo Text::_('COM_KAARBOOKING_TRIP_TYPE'); ?></legend>
+                <?php foreach ($services as $value => $label) : ?>
+                    <label><input type="radio" name="service_type" value="<?php echo $value; ?>"<?php echo $value === $selected ? ' checked' : ''; ?>> <span><?php echo Text::_('COM_KAARBOOKING_' . $label); ?></span></label>
+                <?php endforeach; ?>
+            </fieldset>
+        <?php endif; ?>
         <div class="kaar-booking__fields">
-            <label>From<input name="origin_text" type="text" autocomplete="street-address" required></label>
-            <button class="kaar-booking__swap" type="button" data-kaar-swap aria-label="Swap origin and destination">⇄</button>
-            <label>To<input name="destination_text" type="text" autocomplete="street-address" required></label>
-            <label>Departure<input name="departure_at" type="datetime-local" min="<?php echo $tomorrow; ?>" required></label>
-            <label data-kaar-return>Return<input name="return_at" type="datetime-local" min="<?php echo $tomorrow; ?>"></label>
-            <label>Passengers<input name="passengers" type="number" min="1" max="100" value="1" required></label>
-            <label>Vehicle type<select name="vehicle_type_id"><option value="">Any eligible type</option><?php foreach ($this->vehicleTypes as $type) : ?><option value="<?php echo (int) $type['id']; ?>"><?php echo htmlspecialchars($type['title'], ENT_QUOTES, 'UTF-8'); ?> (<?php echo (int) $type['passenger_capacity']; ?>)</option><?php endforeach; ?></select></label>
+            <label><?php echo Text::_('COM_KAARBOOKING_PICKUP'); ?><input name="origin_text" type="text" maxlength="500" autocomplete="street-address" required value="<?php echo $v('origin_text'); ?>"></label>
+            <?php if (!$this->package) : ?><label><?php echo Text::_('COM_KAARBOOKING_TO'); ?><input name="destination_text" type="text" maxlength="500" value="<?php echo $v('destination_text'); ?>"></label><?php endif; ?>
+            <label><?php echo Text::_('COM_KAARBOOKING_DEPARTURE'); ?><input name="departure_at" type="datetime-local" min="<?php echo $this->earliest; ?>" required value="<?php echo $v('departure_at'); ?>"></label>
+            <?php if (!$this->package) : ?><label data-kaar-return><?php echo Text::_('COM_KAARBOOKING_RETURN'); ?><input name="return_at" type="datetime-local" min="<?php echo $this->earliest; ?>" value="<?php echo $v('return_at'); ?>"></label><?php endif; ?>
+            <label><?php echo Text::_('COM_KAARBOOKING_PASSENGERS'); ?><input name="passengers" type="number" min="1" max="100" required value="<?php echo $v('passengers'); ?>"></label>
+            <?php if (!$this->package) : ?>
+                <label><?php echo Text::_('COM_KAARBOOKING_VEHICLE'); ?><select name="vehicle_type_id"><option value=""><?php echo Text::_('COM_KAARBOOKING_ANY_VEHICLE'); ?></option><?php foreach ($this->vehicleTypes as $type) : ?><option value="<?php echo (int) $type['id']; ?>"<?php echo (string) $type['id'] === (string) $this->values['vehicle_type_id'] ? ' selected' : ''; ?>><?php echo $this->escape($type['title']); ?>, <?php echo Text::sprintf('COM_KAARBOOKING_UP_TO', (int) $type['passenger_capacity']); ?></option><?php endforeach; ?></select></label>
+            <?php endif; ?>
+            <?php if ($this->withDriver && $this->selfDrive && !$this->package) : ?>
+                <label><?php echo Text::_('COM_KAARBOOKING_DRIVER'); ?><select name="driver_mode"><option value="with_driver"><?php echo Text::_('COM_KAARBOOKING_WITH_DRIVER'); ?></option><option value="self_drive"<?php echo $this->values['driver_mode'] === 'self_drive' ? ' selected' : ''; ?>><?php echo Text::_('COM_KAARBOOKING_SELF_DRIVE'); ?></option></select></label>
+            <?php else : ?>
+                <input type="hidden" name="driver_mode" value="<?php echo $this->withDriver ? 'with_driver' : 'self_drive'; ?>">
+            <?php endif; ?>
         </div>
-        <details><summary>Customer and additional details</summary><div class="kaar-booking__fields">
-            <label>Name<input name="customer_name" type="text" autocomplete="name" required></label>
-            <label>Email<input name="customer_email" type="email" autocomplete="email" required></label>
-            <label>Phone<input name="customer_phone" type="tel" autocomplete="tel"></label>
-            <label>Booking mode<select name="driver_mode"><option value="with_driver">With driver</option><option value="self_drive">Without driver</option></select></label>
-        </div></details>
-        <p class="kaar-booking__notice">Your request will be reviewed and confirmed manually by our booking team.</p>
-        <button class="kaar-booking__primary" type="submit">Request booking</button>
+        <h2><?php echo Text::_('COM_KAARBOOKING_YOUR_DETAILS'); ?></h2>
+        <div class="kaar-booking__fields">
+            <label><?php echo Text::_('COM_KAARBOOKING_NAME'); ?><input name="customer_name" type="text" maxlength="190" autocomplete="name" required value="<?php echo $v('customer_name'); ?>"></label>
+            <label><?php echo Text::_('COM_KAARBOOKING_PHONE'); ?><input name="customer_phone" type="tel" maxlength="40" autocomplete="tel" required value="<?php echo $v('customer_phone'); ?>"></label>
+            <label><?php echo Text::_('COM_KAARBOOKING_EMAIL'); ?><input name="customer_email" type="email" maxlength="190" autocomplete="email" required value="<?php echo $v('customer_email'); ?>"></label>
+        </div>
+        <p class="kaar-booking__notice"><?php echo Text::_('COM_KAARBOOKING_REQUEST_NOTICE'); ?></p>
+        <button class="kaar-booking__primary" type="submit"><?php echo Text::_('COM_KAARBOOKING_REQUEST_BUTTON'); ?></button>
         <?php echo HTMLHelper::_('form.token'); ?>
     </form>
 </div>

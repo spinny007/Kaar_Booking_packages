@@ -6,7 +6,11 @@ final class KaarBooking extends CMSPlugin implements SubscriberInterface
  public static function getSubscribedEvents():array{return ['onBeforeApiRoute'=>'onBeforeApiRoute'];}
  public function onBeforeApiRoute(BeforeApiRouteEvent $event):void
  {
-  $router=$event->getRouter();$p=ComponentHelper::getParams('com_kaarbooking');if(!(int)$p->get('api_enabled',1))return;$d=['component'=>'com_kaarbooking'];$public=['component'=>'com_kaarbooking','public'=>true];$routes=[];
+  $router=$event->getRouter();$p=ComponentHelper::getParams('com_kaarbooking');if(!(int)$p->get('api_enabled',1))return;
+  // The mobile app and WordPress plugin ask for application/json, which Joomla refuses unless the route lists it.
+  // "public" means Joomla's own API login is skipped. Routes using $d check the Kaar access token in the controller,
+  // so customers need no Joomla API permission and Kaar tokens open no other Joomla route.
+  $public=['component'=>'com_kaarbooking','public'=>true,'format'=>['application/vnd.api+json','application/json']];$d=$public;$routes=[];
   if((int)$p->get('api_otp_login_enabled',1))$routes=array_merge($routes,[new Route(['POST'],'v1/kaar/auth/challenge','auth.challenge',[],$public),new Route(['POST'],'v1/kaar/auth/verify','auth.verify',[],$public),new Route(['POST'],'v1/kaar/auth/refresh','auth.refresh',[],$public),new Route(['POST'],'v1/kaar/auth/logout','auth.logout',[],$d)]);
   // Public catalogue/configuration reads expose no secrets and are consumed by the website and WordPress connector.
   $routes=array_merge($routes,[new Route(['GET'],'v1/kaar/system','system.display',[],$public),new Route(['GET'],'v1/kaar/config','config.display',[],$public),new Route(['GET'],'v1/kaar/vehicle-types','vehicletypes.display',[],$public),new Route(['GET'],'v1/kaar/packages','packages.display',[],$public),new Route(['GET'],'v1/kaar/app-layout','applayout.display',[],$public)]);

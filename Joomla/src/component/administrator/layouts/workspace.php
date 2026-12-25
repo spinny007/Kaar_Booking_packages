@@ -19,6 +19,8 @@ $items = [
     ['kyc', 'Compliance', 'kyc', 'Documents and manual verification'],
     ['companies', 'Organisations', 'companies', 'Companies, agencies and unions'],
     ['packages', 'Packages', 'packages', 'Tours, seats and event products'],
+    ['vehicletypes', 'Vehicle types', 'vehicletypes', 'Sizes customers can book'],
+    ['priceplans', 'Price plans', 'priceplans', 'Rates used for quotes'],
     ['livetrips', 'Live operations', 'livetrips', 'Online drivers and active trips'],
 ];
 ?>
@@ -29,7 +31,7 @@ $items = [
             <h1 id="kaar-workspace-title"><?php echo htmlspecialchars($title, ENT_QUOTES, 'UTF-8'); ?></h1>
             <?php if ($subtitle !== '') : ?><p><?php echo htmlspecialchars($subtitle, ENT_QUOTES, 'UTF-8'); ?></p><?php endif; ?>
         </div>
-        <a class="btn btn-primary" href="<?php echo Route::_('index.php?option=com_kaarbooking&view=bookings'); ?>">New phone booking</a>
+        <a class="btn btn-primary" href="<?php echo Route::_('index.php?option=com_kaarbooking&view=bookings#phone-booking'); ?>">New phone booking</a>
     </div>
     <nav class="kaar-workspace__nav" aria-label="Kaar Booking workspaces">
         <?php foreach ($items as [$key, $label, $view, $description]) : ?>

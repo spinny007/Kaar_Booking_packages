@@ -1,6 +1,8 @@
 <?php
 defined('_JEXEC') or die;
 
+$tripTime = \Joomla\CMS\Factory::getApplication()->bootComponent('com_kaarbooking')->services()->time();
+
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Layout\LayoutHelper;
@@ -66,10 +68,10 @@ $labels = [
             <tbody>
             <?php foreach ($this->queue as $item) : ?>
                 <tr>
-                    <td><?php echo htmlspecialchars($item['reference'], ENT_QUOTES, 'UTF-8'); ?></td>
+                    <td><a href="<?php echo Route::_('index.php?option=com_kaarbooking&view=booking&id=' . (int) $item['id']); ?>"><?php echo htmlspecialchars($item['reference'], ENT_QUOTES, 'UTF-8'); ?></a></td>
                     <td><?php echo htmlspecialchars($item['customer_name'], ENT_QUOTES, 'UTF-8'); ?></td>
                     <td><?php echo htmlspecialchars($item['product_type'], ENT_QUOTES, 'UTF-8'); ?></td>
-                    <td><?php echo htmlspecialchars($item['departure_at'], ENT_QUOTES, 'UTF-8'); ?></td>
+                    <td><?php echo htmlspecialchars($tripTime->display((string) $item['departure_at']), ENT_QUOTES, 'UTF-8'); ?></td>
                     <td><?php echo htmlspecialchars($item['status'], ENT_QUOTES, 'UTF-8'); ?></td>
                     <td><?php echo htmlspecialchars($item['payment_status'], ENT_QUOTES, 'UTF-8'); ?></td>
                     <td><?php echo $item['attention_code'] ? '<span class="badge bg-warning text-dark">' . Text::_('COM_KAARBOOKING_RESOURCE_COMPLIANCE_REVIEW') . '</span>' : '—'; ?></td>

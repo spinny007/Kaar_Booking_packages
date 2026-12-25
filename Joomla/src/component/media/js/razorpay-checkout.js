@@ -7,8 +7,8 @@ if (form && options && typeof window.Razorpay === 'function') {
     amount: options.amount,
     currency: options.currency,
     order_id: options.orderId,
-    name: 'Kaar Booking',
-    description: options.reference,
+    name: options.siteName,
+    description: options.bookingReference,
     prefill: {name: options.name, email: options.email, contact: options.phone},
     handler: (response) => {
       ['razorpay_order_id', 'razorpay_payment_id', 'razorpay_signature'].forEach((name) => {
@@ -16,7 +16,6 @@ if (form && options && typeof window.Razorpay === 'function') {
       });
       form.requestSubmit();
     },
-    modal: {ondismiss: () => window.location.assign(form.dataset.cancelUrl)},
   });
   checkout.open();
 }

@@ -223,7 +223,7 @@ final class ComplianceRecalculationService
         $blocked = "EXISTS (SELECT 1 FROM #__kaar_booking_resources br LEFT JOIN #__kaar_vehicles v ON br.resource_type='vehicle' AND v.id=br.resource_id LEFT JOIN #__kaar_drivers d ON br.resource_type='driver' AND d.id=br.resource_id WHERE br.booking_id=#__kaar_bookings.id AND br.status='allocated' AND ((br.resource_type='vehicle' AND v.compliance_blocked=1) OR (br.resource_type='driver' AND d.compliance_blocked=1)))";
         $flag = $this->db->getQuery(true)->update('#__kaar_bookings')
             ->set("attention_code='resource_non_compliant'")->set('attention_details=' . $this->db->quote('An allocated vehicle or driver requires compliance review. Reassign before dispatch.'))
-            ->where("status IN ('confirmed','allocated')")->where('departure_at >= ' . $this->db->quote($nowSql))->where($blocked);
+            ->where("status IN ('confirmed','allocated')")->where("(attention_code IS NULL OR attention_code='resource_non_compliant')")->where('departure_at >= ' . $this->db->quote($nowSql))->where($blocked);
         $this->db->setQuery($flag)->execute();
         $clear = $this->db->getQuery(true)->update('#__kaar_bookings')->set('attention_code=NULL')->set('attention_details=NULL')
             ->where("attention_code='resource_non_compliant'")->where('NOT ' . $blocked);

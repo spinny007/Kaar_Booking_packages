@@ -24,6 +24,16 @@ final class AllocationPolicy
             throw new \DomainException('Only a confirmed booking can be allocated.');
         }
 
+        $this->assertVehicle($booking, $vehicle, $vehicleHasConflict);
+        $this->assertDriver($booking, $driver, $driverHasConflict);
+    }
+
+    /**
+     * @param array<string, mixed> $booking
+     * @param array<string, mixed> $vehicle
+     */
+    public function assertVehicle(array $booking, array $vehicle, bool $hasConflict): void
+    {
         if ((int) ($vehicle['state'] ?? 0) !== 1 || ($vehicle['operational_status'] ?? '') !== 'active') {
             throw new \DomainException('The selected vehicle is not operational.');
         }
@@ -42,26 +52,31 @@ final class AllocationPolicy
             throw new \DomainException('The selected vehicle does not have enough passenger capacity.');
         }
 
-        if ($vehicleHasConflict) {
+        if ($hasConflict) {
             throw new \DomainException('The selected vehicle already has an overlapping allocation.');
         }
 
-        $driverMode = (string) ($booking['driver_mode'] ?? 'with_driver');
-
-        if ($driverMode === 'self_drive') {
+        if ($this->isSelfDrive($booking)) {
             if ((int) ($vehicle['self_drive'] ?? 0) !== 1) {
                 throw new \DomainException('The selected vehicle is not enabled for self-drive bookings.');
             }
+        } elseif ((int) ($vehicle['with_driver'] ?? 0) !== 1) {
+            throw new \DomainException('The selected vehicle is not enabled for with-driver bookings.');
+        }
+    }
 
+    /**
+     * @param array<string, mixed> $booking
+     * @param array<string, mixed>|null $driver
+     */
+    public function assertDriver(array $booking, ?array $driver, bool $hasConflict): void
+    {
+        if ($this->isSelfDrive($booking)) {
             if ($driver !== null) {
                 throw new \DomainException('A self-drive booking must not allocate a driver.');
             }
 
             return;
-        }
-
-        if ((int) ($vehicle['with_driver'] ?? 0) !== 1) {
-            throw new \DomainException('The selected vehicle is not enabled for with-driver bookings.');
         }
 
         if ($driver === null) {
@@ -72,8 +87,14 @@ final class AllocationPolicy
             throw new \DomainException('The selected driver is not active and compliant.');
         }
 
-        if ($driverHasConflict) {
+        if ($hasConflict) {
             throw new \DomainException('The selected driver already has an overlapping allocation.');
         }
+    }
+
+    /** @param array<string, mixed> $booking */
+    private function isSelfDrive(array $booking): bool
+    {
+        return (string) ($booking['driver_mode'] ?? 'with_driver') === 'self_drive';
     }
 }

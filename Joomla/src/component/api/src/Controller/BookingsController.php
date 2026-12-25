@@ -1,18 +1,56 @@
 <?php
+
+declare(strict_types=1);
+
 namespace KaarBooking\Component\KaarBooking\Api\Controller;
+
 defined('_JEXEC') or die;
-use Joomla\CMS\Factory; use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\BookingReference;
+
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\ValidationException;
+
 final class BookingsController extends BaseJsonController
 {
+    /** Request field => name used in the public JSON. */
+    private const JSON = [
+        'customer_phone' => 'phone', 'customer_email' => 'email', 'customer_name' => 'name', 'service_type' => 'serviceType', 'package_id' => 'packageId',
+        'vehicle_type_id' => 'vehicleTypeId', 'origin_text' => 'origin', 'destination_text' => 'destination', 'departure_at' => 'departureAt',
+        'return_at' => 'returnAt', 'driver_mode' => 'driverMode',
+    ];
+
     public function create(): never
     {
-        $this->requireAuthenticated(); $input=json_decode(file_get_contents('php://input'),true,64,JSON_THROW_ON_ERROR);
-        $departure=new \DateTimeImmutable((string)($input['departureAt']??''),new \DateTimeZone('UTC'));$now=new \DateTimeImmutable('now',new \DateTimeZone('UTC'));if($departure<=$now)$this->respond(['code'=>'invalid_departure','message'=>'Departure must be in the future'],422);
-        $user=$this->app->getIdentity();$db=Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);$ref=BookingReference::generate($now);
-        $row=(object)['reference'=>$ref,'source'=>'flutter_customer','product_type'=>(string)($input['productType']??'vehicle'),'service_type'=>(string)($input['serviceType']??'full_day'),'customer_id'=>null,'customer_name'=>$user->name,'customer_email'=>$user->email,'customer_phone'=>'','package_id'=>isset($input['packageId'])?(int)$input['packageId']:null,'vehicle_type_id'=>isset($input['vehicleTypeId'])?(int)$input['vehicleTypeId']:null,'origin_text'=>(string)($input['origin']??''),'destination_text'=>(string)($input['destination']??''),'stops_json'=>json_encode($input['stops']??[],JSON_THROW_ON_ERROR),'departure_at'=>$departure->format('Y-m-d H:i:s'),'return_at'=>null,'passengers'=>max(1,(int)($input['passengers']??1)),'driver_mode'=>(string)($input['driverMode']??'with_driver'),'status'=>'pending_admin_review','payment_status'=>'unpaid','total_amount'=>0,'currency'=>'INR','created_by'=>(int)$user->id,'created'=>$now->format('Y-m-d H:i:s'),'modified_by'=>0,'version'=>1];$db->insertObject('#__kaar_bookings',$row);$this->respond(['data'=>['reference'=>$ref,'status'=>'pending_admin_review','manualConfirmation'=>true]],201);
+        $this->requireAuthenticated();
+        $body = $this->jsonBody();
+        $user = $this->app->getIdentity();
+        $data = ['customer_name' => $user->name, 'customer_email' => $user->email, 'stops' => $body['stops'] ?? [], 'passengers' => $body['passengers'] ?? 1];
+
+        foreach (['customer_phone', 'service_type', 'package_id', 'vehicle_type_id', 'origin_text', 'destination_text', 'departure_at', 'return_at', 'driver_mode'] as $field) {
+            $data[$field] = $body[self::JSON[$field]] ?? '';
+        }
+
+        $data['service_type'] = $data['service_type'] ?: 'full_day';
+
+        try {
+            $booking = $this->services()->request()->execute($data, 'flutter_customer', (int) $user->id);
+        } catch (ValidationException $error) {
+            $field = self::JSON[$error->field] ?? $error->field;
+            $this->respond(['code' => $error->field === 'departure_at' ? 'invalid_departure' : 'invalid_field', 'message' => $error->getMessage(), 'errors' => [$field => $error->getMessage()]], 422);
+        }
+
+        $this->respond(['data' => ['reference' => $booking['reference'], 'status' => $booking['status'], 'manualConfirmation' => true]], 201);
     }
-    public function display($cachable=false,$urlparams=[]): never
+
+    public function display($cachable = false, $urlparams = []): never
     {
-        $this->requireAuthenticated();$ref=$this->app->getInput()->getString('reference');$db=Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);$q=$db->getQuery(true)->select(['reference','product_type','service_type','origin_text','destination_text','departure_at','return_at','passengers','status','payment_status','total_amount','currency'])->from($db->quoteName('#__kaar_bookings'))->where($db->quoteName('reference').'='.$db->quote($ref))->where($db->quoteName('created_by').'='.(int)$this->app->getIdentity()->id);$row=$db->setQuery($q)->loadAssoc();if(!$row)$this->respond(['code'=>'not_found','message'=>'Booking not found'],404);$this->respond(['data'=>$row]);
+        $this->requireAuthenticated();
+        $booking = $this->services()->bookings()->findByReference($this->input->getString('reference', ''));
+
+        // Another customer's booking looks the same as one that does not exist.
+        if (!$booking || (int) $booking['created_by'] !== (int) $this->app->getIdentity()->id) {
+            $this->respond(['code' => 'not_found', 'message' => 'Booking not found'], 404);
+        }
+
+        $fields = ['reference', 'product_type', 'service_type', 'origin_text', 'destination_text', 'departure_at', 'return_at', 'passengers', 'status', 'payment_status', 'total_amount', 'currency'];
+        $this->respond(['data' => array_intersect_key($booking, array_flip($fields))]);
     }
 }

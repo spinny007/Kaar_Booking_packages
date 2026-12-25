@@ -2,10 +2,11 @@
 <config>
     <fieldset name="booking" label="COM_KAARBOOKING_CONFIG_BOOKING">
         <field name="advance_days" type="number" default="365" min="1" max="1095" label="COM_KAARBOOKING_CONFIG_ADVANCE_DAYS" />
-        <field name="hold_minutes" type="number" default="15" min="0" max="120" label="COM_KAARBOOKING_CONFIG_HOLD_MINUTES" />
+        <field name="business_timezone" type="timezone" default="" label="COM_KAARBOOKING_CONFIG_TIMEZONE" description="COM_KAARBOOKING_CONFIG_TIMEZONE_DESC"><option value="">COM_KAARBOOKING_CONFIG_TIMEZONE_SITE</option></field>
+        <field name="operator_email" type="email" validate="email" label="COM_KAARBOOKING_CONFIG_OPERATOR_EMAIL" description="COM_KAARBOOKING_CONFIG_OPERATOR_EMAIL_DESC" />
+        <field name="quote_valid_hours" type="number" default="48" min="1" max="720" label="COM_KAARBOOKING_QUOTE_VALID_HOURS" />
         <field name="currency" type="text" default="INR" label="COM_KAARBOOKING_CONFIG_CURRENCY" />
-        <field name="tax_percent" type="number" default="0" min="0" max="100" step="0.01" label="Checkout tax percent" />
-        <field name="deposit_percent" type="number" default="100" min="1" max="100" step="0.01" label="Amount payable at checkout (%)" />
+        <field name="tax_percent" type="number" default="0" min="0" max="100" step="0.01" label="COM_KAARBOOKING_CONFIG_TAX" />
         <field name="checkout_terms_url" type="url" filter="url" relative="true" label="Terms and cancellation policy URL" />
         <field name="with_driver" type="radio" default="1" label="COM_KAARBOOKING_CONFIG_WITH_DRIVER"><option value="1">JYES</option><option value="0">JNO</option></field>
         <field name="self_drive" type="radio" default="0" label="COM_KAARBOOKING_CONFIG_SELF_DRIVE"><option value="1">JYES</option><option value="0">JNO</option></field>

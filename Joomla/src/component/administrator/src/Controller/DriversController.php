@@ -10,6 +10,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\Router\Route;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Fleet\DriverActivationPolicy;
+use KaarBooking\Component\KaarBooking\Administrator\Extension\Services;
 
 final class DriversController extends BaseController
 {
@@ -32,37 +33,51 @@ final class DriversController extends BaseController
             throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'), 403);
         }
 
-        $id = $this->input->post->getInt('id');
         $services = $this->app->bootComponent('com_kaarbooking')->services();
-        $db = $services->db();
+        $changed = 0;
 
-        try {
-            $services->bookings()->transactional(function () use ($db, $id, $status, $user): void {
-                $driver = $db->setQuery('SELECT id, status, compliance_status, compliance_blocked FROM #__kaar_drivers WHERE id = ' . $id . ' FOR UPDATE')->loadAssoc();
-
-                if (!$driver) {
-                    throw new \DomainException(Text::_('COM_KAARBOOKING_DRIVER_NOT_FOUND'));
-                }
-
-                if ($status === 'active') {
-                    (new DriverActivationPolicy())->assertCanActivate($driver);
-                }
-
-                $now = gmdate('Y-m-d H:i:s');
-                $row = (object) ['id' => $id, 'status' => $status, 'modified' => $now];
-                $db->updateObject('#__kaar_drivers', $row, 'id');
-                $audit = (object) [
-                    'actor_id' => (int) $user->id, 'action' => 'driver.' . $status, 'subject_type' => 'driver', 'subject_id' => $id,
-                    'correlation_id' => bin2hex(random_bytes(12)), 'ip_hash' => null,
-                    'metadata_json' => json_encode(['from' => $driver['status']], JSON_THROW_ON_ERROR), 'created' => $now,
-                ];
-                $db->insertObject('#__kaar_audit_log', $audit);
-            });
-            $this->app->enqueueMessage(Text::_($success), 'success');
-        } catch (\DomainException $error) {
-            $this->app->enqueueMessage($error->getMessage(), 'error');
+        foreach (array_unique($this->input->post->get('cid', [], 'int')) as $id) {
+            try {
+                $this->change($services, (int) $id, $status, (int) $user->id);
+                $changed++;
+            } catch (\DomainException $error) {
+                $this->app->enqueueMessage($error->getMessage(), 'error');
+            }
         }
 
+        if ($changed > 0) {
+            $this->app->enqueueMessage(Text::_($success), 'success');
+        }
         $this->setRedirect(Route::_('index.php?option=com_kaarbooking&view=drivers', false));
+    }
+
+    private function change(Services $services, int $id, string $status, int $actorId): void
+    {
+        $db = $services->db();
+        $services->bookings()->transactional(function () use ($db, $id, $status, $actorId): void {
+            $driver = $db->setQuery('SELECT id, display_name, status, compliance_status, compliance_blocked FROM #__kaar_drivers WHERE id = ' . $id . ' FOR UPDATE')->loadAssoc();
+
+            if (!$driver) {
+                throw new \DomainException(Text::_('COM_KAARBOOKING_DRIVER_NOT_FOUND'));
+            }
+
+            if ($status === 'active') {
+                try {
+                    (new DriverActivationPolicy())->assertCanActivate($driver);
+                } catch (\DomainException $error) {
+                    throw new \DomainException($driver['display_name'] . ': ' . $error->getMessage());
+                }
+            }
+
+            $now = gmdate('Y-m-d H:i:s');
+            $row = (object) ['id' => $id, 'status' => $status, 'modified' => $now];
+            $db->updateObject('#__kaar_drivers', $row, 'id');
+            $audit = (object) [
+                'actor_id' => $actorId, 'action' => 'driver.' . $status, 'subject_type' => 'driver', 'subject_id' => $id,
+                'correlation_id' => bin2hex(random_bytes(12)), 'ip_hash' => null,
+                'metadata_json' => json_encode(['from' => $driver['status']], JSON_THROW_ON_ERROR), 'created' => $now,
+            ];
+            $db->insertObject('#__kaar_audit_log', $audit);
+        });
     }
 }

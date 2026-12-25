@@ -16,21 +16,27 @@ use Joomla\Database\DatabaseInterface;
 use Joomla\DI\Container;
 use Joomla\Registry\Registry;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Booking\AssignBooking;
+use KaarBooking\Component\KaarBooking\Administrator\Application\Booking\CancelByCustomer;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Booking\ChangeBookingStatus;
+use KaarBooking\Component\KaarBooking\Administrator\Application\Booking\EstimatePrice;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Booking\QuoteBooking;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Booking\RequestBooking;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Compliance\ComplianceRecalculationService;
+use KaarBooking\Component\KaarBooking\Administrator\Application\Fleet\FleetCalendar;
+use KaarBooking\Component\KaarBooking\Administrator\Application\Fleet\FleetReadiness;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Notification\BookingNotifier;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Notification\TripLink;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Payment\PaymentService;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Security\ApiSessionAuthenticator;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\AllocationPolicy;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\BookingAccess;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\Schedule;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\TripTime;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Compliance\ComplianceEvaluator;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Pricing\PriceCalculator;
 use KaarBooking\Component\KaarBooking\Administrator\Infrastructure\Payment\RazorpayGateway;
 use KaarBooking\Component\KaarBooking\Administrator\Infrastructure\Persistence\BookingRepository;
+use KaarBooking\Component\KaarBooking\Administrator\Infrastructure\Persistence\CustomerBookings;
 
 /** The one place where the component's services are put together. Admin, site, API and tasks all use it. */
 final class Services
@@ -98,6 +104,31 @@ final class Services
     public function compliance(): ComplianceRecalculationService
     {
         return new ComplianceRecalculationService($this->db(), new ComplianceEvaluator());
+    }
+
+    public function cancelByCustomer(): CancelByCustomer
+    {
+        return new CancelByCustomer($this->bookings(), $this->notifier(), $this->status());
+    }
+
+    public function customerBookings(): CustomerBookings
+    {
+        return new CustomerBookings($this->db());
+    }
+
+    public function estimate(): EstimatePrice
+    {
+        return new EstimatePrice($this->db(), new PriceCalculator(), $this->time(), $this->params());
+    }
+
+    public function readiness(): FleetReadiness
+    {
+        return new FleetReadiness($this->db(), new ComplianceEvaluator());
+    }
+
+    public function calendar(): FleetCalendar
+    {
+        return new FleetCalendar($this->db(), new Schedule($this->time()));
     }
 
     public function assign(): AssignBooking

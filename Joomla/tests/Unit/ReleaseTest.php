@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaarBooking\Tests\Unit;
 
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\BookingQueue;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\BookingStatus;
 use PHPUnit\Framework\TestCase;
 
 final class ReleaseTest extends TestCase
@@ -18,6 +20,53 @@ final class ReleaseTest extends TestCase
         foreach (['operator_id', 'access_nonce', 'created_by', 'booking_id', '#__kaar_price_plans'] as $marker) {
             self::assertStringContainsString($marker, $install);
             self::assertStringContainsString($marker, $upgrade);
+        }
+    }
+
+    public function testFreshAndUpgradeSchemasContainPhaseTwoFields(): void
+    {
+        $install = (string) file_get_contents(self::ROOT . 'administrator/sql/install.mysql.utf8.sql');
+        $upgrade = (string) file_get_contents(self::ROOT . 'administrator/sql/updates/mysql/0.11.0.sql');
+
+        foreach (['vehicle_types', 'companies', 'vehicles', 'drivers', 'packages', 'price_plans'] as $table) {
+            self::assertMatchesRegularExpression('/CREATE TABLE IF NOT EXISTS `#__kaar_' . $table . '` \([^;]*`checked_out_time`/', $install, $table);
+            self::assertMatchesRegularExpression('/ALTER TABLE `#__kaar_' . $table . '` ADD `checked_out`[^;]*`checked_out_time`/', $upgrade, $table);
+        }
+
+        foreach (['idx_kaar_booking_creator', 'idx_kaar_booking_departure'] as $key) {
+            self::assertStringContainsString($key, $install);
+            self::assertStringContainsString($key, $upgrade);
+        }
+    }
+
+    /** These texts are chosen by a stored code, so the search for written-out keys below cannot see them. */
+    public function testEveryStoredCodeHasAText(): void
+    {
+        $statuses = array_column(BookingStatus::cases(), 'value');
+        $families = [
+            'administrator' => [
+                'STATUS_' => $statuses, 'QUEUE_' => array_column(BookingQueue::cases(), 'value'),
+                'PAPERS_' => ['pending', 'verified', 'expiring', 'non_compliant'], 'N_PAPERS_' => ['blocked', 'expiring', 'blocked_1', 'expiring_1'],
+                'ATTENTION_' => ['cancel_requested', 'duplicate_payment', 'payment_after_close', 'payment_mismatch', 'refund_due', 'resource_non_compliant'],
+                'TODO_' => ['paper_missing', 'paper_expired', 'paper_expiring', 'vehicle_maintenance', 'vehicle_blocked', 'driver_pending', 'inspection_overdue'],
+                'OPERATIONAL_' => ['active', 'maintenance', 'blocked'], 'DRIVER_STATUS_' => ['active', 'pending', 'inactive'],
+                'DOCUMENT_STATUS_' => ['uploaded', 'under_review', 'needs_review', 'verified', 'expiring', 'expired', 'rejected', 'resubmission_required'],
+                'EMPTY_' => ['bookings', 'vehicles', 'drivers', 'companies', 'packages', 'vehicletypes', 'priceplans', 'inspections', 'kyc', 'customers'],
+                '' => ['bookings', 'vehicles', 'drivers', 'companies', 'packages', 'vehicletypes', 'priceplans', 'inspections', 'kyc', 'customers'],
+                'MAIL_BOOKING_' => ['cancel_requested_operator_subject', 'cancel_requested_operator_body', 'customer_cancelled_operator_subject', 'customer_cancelled_operator_body'],
+                'MESSAGE_BOOKING_' => ['cancel_requested', 'customer_cancelled'],
+            ],
+            'site' => ['SHORT_' => [...$statuses, 'cancel_requested'], 'TRIP_HEADING_' => $statuses, 'TRIP_TEXT_' => $statuses],
+        ];
+
+        foreach ($families as $area => $prefixes) {
+            $texts = parse_ini_file(self::ROOT . $area . '/language/en-GB/com_kaarbooking.ini', false, INI_SCANNER_RAW);
+
+            foreach ($prefixes as $prefix => $codes) {
+                foreach ($codes as $code) {
+                    self::assertArrayHasKey('COM_KAARBOOKING_' . $prefix . strtoupper($code), $texts);
+                }
+            }
         }
     }
 

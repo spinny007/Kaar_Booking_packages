@@ -1,2 +1,2 @@
 <?xml version="1.0" encoding="utf-8"?>
-<metadata><layout title="Kaar Booking Cart"><message>Displays the current package cart.</message></layout></metadata>
+<metadata><layout hidden="true" title="Kaar Booking Cart"><message>Displays the current package cart.</message></layout></metadata>

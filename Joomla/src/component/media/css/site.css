@@ -22,7 +22,7 @@
 .kaar-booking__fields label[hidden] { display: none; }
 .kaar-booking input, .kaar-booking select { inline-size: 100%; min-inline-size: 0; min-block-size: 3rem; border: 1px solid #81889a; border-radius: .5rem; background: var(--kaar-surface); color: var(--kaar-text); font: inherit; font-weight: 400; padding: .5rem .75rem; }
 .kaar-booking input[type="radio"], .kaar-booking input[type="checkbox"] { inline-size: 1.15rem; min-block-size: 1.15rem; margin: 0; padding: 0; accent-color: var(--kaar-accent); }
-.kaar-booking input:focus-visible, .kaar-booking select:focus-visible, .kaar-booking a:focus-visible, .kaar-booking button:focus-visible, .kaar-booking summary:focus-visible { outline: 3px solid color-mix(in srgb, var(--kaar-accent) 45%, transparent); outline-offset: 3px; }
+.kaar-booking input:focus-visible, .kaar-booking input[type^="date"]:focus-within, .kaar-booking select:focus-visible, .kaar-booking a:focus-visible, .kaar-booking button:focus-visible, .kaar-booking summary:focus-visible { outline: 3px solid color-mix(in srgb, var(--kaar-accent) 45%, transparent); outline-offset: 3px; }
 .kaar-booking__swap { align-self: center; justify-self: center; border: 1px solid var(--kaar-border); background: var(--kaar-surface); border-radius: 50%; inline-size: 2.75rem; block-size: 2.75rem; z-index: 1; margin-inline: -1.4rem; cursor: pointer; }
 .kaar-booking__primary { display: inline-flex; justify-content: center; align-items: center; min-block-size: 3rem; padding: .75rem 1.5rem; border: 0; border-radius: 999px; background: var(--kaar-accent); color: #fff; font: inherit; font-weight: 750; text-decoration: none; cursor: pointer; }
 .kaar-booking__notice { color: var(--kaar-muted); margin: 0; }
@@ -41,5 +41,36 @@
 .kaar-booking__details dd { margin: 0; overflow-wrap: anywhere; }
 .kaar-booking__plate { display: inline-block; padding: .2rem .6rem; border: 2px solid #16181d; border-radius: .35rem; background: #ffd21f; color: #16181d; white-space: nowrap; }
 .kaar-booking__price { font-size: 1.2rem; font-weight: 750; }
+.kaar-booking__field { display: grid; gap: .35rem; align-content: start; min-inline-size: 0; }
+.kaar-booking [aria-invalid="true"] { border: 2px solid #b42318; }
+.kaar-booking__problem { color: #b42318; font-weight: 600; }
+.kaar-booking__vehicles, .kaar-booking__contact { display: grid; gap: .5rem; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.kaar-booking :is(.kaar-booking__vehicles, .kaar-booking__contact) legend { margin: 0 0 .4rem; font-size: 1.15rem; font-weight: 700; }
+.kaar-booking__vehicle { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr); gap: .25rem .9rem; align-items: center; min-block-size: 3.5rem; padding: .7rem .9rem; border: 1px solid #81889a; border-radius: .5rem; background: var(--kaar-surface); cursor: pointer; }
+.kaar-booking__vehicle:has(:checked) { border-color: var(--kaar-accent); outline: 1px solid var(--kaar-accent); }
+.kaar-booking__vehicle:has(:disabled) { border-style: dashed; color: var(--kaar-muted); cursor: not-allowed; }
+.kaar-booking__vehicle strong, .kaar-booking__vehicle small { display: block; }
+.kaar-booking__vehicle small { color: var(--kaar-muted); font-size: .9rem; }
+.kaar-booking__estimate { text-align: end; }
+.kaar-booking__secondary, .kaar-booking__danger { display: inline-flex; justify-content: center; align-items: center; min-block-size: 2.75rem; padding: .5rem 1.25rem; border: 1px solid currentcolor; border-radius: 999px; background: transparent; color: var(--kaar-text); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.kaar-booking [hidden] { display: none; }
+.kaar-booking__danger { color: #b42318; }
+.kaar-booking__cancel summary { display: inline-block; min-block-size: 2.75rem; padding-block: .6rem; cursor: pointer; }
+.kaar-booking__message { padding: .8rem 1rem; border: 1px solid #b45309; border-radius: .5rem; background: #fef3c7; color: #1f1300; }
+.kaar-booking__receipt { display: grid; gap: 1rem; justify-items: start; }
+.kaar-booking__list { margin: 0 0 1.5rem; padding: 0; list-style: none; }
+.kaar-booking__list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 2rem; padding-block: 1.25rem; border-block-end: 1px solid var(--kaar-border); }
+.kaar-booking__list li > :last-child { text-align: end; }
+.kaar-booking__list h2 { margin: 0 0 .3rem; font-size: 1.15rem; overflow-wrap: anywhere; }
+.kaar-booking__list p { margin: 0 0 .4rem; }
+@media (max-width: 40rem) {
+  .kaar-booking__vehicle { grid-template-columns: auto minmax(0, 1fr); }
+  .kaar-booking__estimate { grid-column: 2; text-align: start; }
+  .kaar-booking__list li { grid-template-columns: minmax(0, 1fr); }
+  .kaar-booking__list li > :last-child { text-align: start; }
+}
+@media print {
+  body:has(.kaar-booking__receipt) :is(header:not(.kaar-booking *), footer, nav, aside, .kaar-booking button, .kaar-booking__cancel, .kaar-booking__payment) { display: none; }
+}
 @media (max-width: 48rem) { .kaar-booking__swap { margin: 0; } }
 @media (prefers-reduced-motion: reduce) { .kaar-booking *, .kaar-booking *::before, .kaar-booking *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }

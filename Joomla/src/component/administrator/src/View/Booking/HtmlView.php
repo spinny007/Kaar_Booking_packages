@@ -47,7 +47,7 @@ final class HtmlView extends BaseHtmlView
         }
 
         $services = $app->bootComponent('com_kaarbooking')->services();
-        $id = $app->getInput()->getInt('id');
+        $id = $app->getInput()->getInt('id', 0);
         $this->booking = $services->bookings()->find($id) ?? throw new \RuntimeException(Text::_('COM_KAARBOOKING_BOOKING_NOT_FOUND'), 404);
         $this->time = $services->time();
         $this->canDecide = $user->authorise('kaarbooking.booking.confirm', 'com_kaarbooking');
@@ -88,7 +88,7 @@ final class HtmlView extends BaseHtmlView
         $this->messages = $db->setQuery(
             "SELECT event_type, payload_json, status, last_error, sent_at FROM #__kaar_notifications WHERE subject_type = 'booking' AND subject_id = " . $id . ' ORDER BY id DESC'
         )->loadAssocList() ?: [];
-        ToolbarHelper::title(Text::_('COM_KAARBOOKING_BOOKING') . ' ' . $this->booking['reference'], 'calendar');
+        ToolbarHelper::title(Text::_('COM_KAARBOOKING_BOOKING'), 'calendar');
         ToolbarHelper::back('COM_KAARBOOKING_ALL_BOOKINGS', 'index.php?option=com_kaarbooking&view=bookings');
         $app->getInput()->set('hidemainmenu', false);
         $this->getDocument()->getWebAssetManager()->useScript('com_kaarbooking.admin-booking');

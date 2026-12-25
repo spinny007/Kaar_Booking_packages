@@ -43,10 +43,10 @@ try {
     Copy-Item -LiteralPath (Join-Path $source 'pkg_kaarbooking.xml') -Destination (Join-Path $packageStage 'pkg_kaarbooking.xml')
     Copy-Item -LiteralPath (Join-Path $source 'package-script.php') -Destination (Join-Path $packageStage 'script.php')
     Copy-Item -LiteralPath (Join-Path $source 'language') -Destination (Join-Path $packageStage 'language') -Recurse
-    $packageZip = Join-Path $OutputDirectory 'pkg_kaarbooking_0.10.0.zip'
+    $packageZip = Join-Path $OutputDirectory 'pkg_kaarbooking_0.11.0.zip'
     New-PortableZip $packageStage $packageZip
 
-    $wpZip = Join-Path $OutputDirectory 'plg_wordpress_kaar_booking_0.10.0.zip'
+    $wpZip = Join-Path $OutputDirectory 'plg_wordpress_kaar_booking_0.11.0.zip'
     New-PortableZip (Join-Path (Split-Path $PSScriptRoot -Parent) 'WordPress\kaar-booking') $wpZip
     Get-Item -LiteralPath $packageZip, $wpZip | Select-Object FullName, Length, LastWriteTime
 }

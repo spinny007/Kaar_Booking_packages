@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<form>
+    <fields name="filter">
+        <field name="search" type="text" inputmode="search" label="COM_KAARBOOKING_SEARCH_VEHICLETYPES" hint="COM_KAARBOOKING_SEARCH_VEHICLETYPES" />
+        <field name="state" type="list" label="COM_KAARBOOKING_FILTER_ALL_STATES" class="js-select-submit-on-change">
+            <option value="">COM_KAARBOOKING_FILTER_ALL_STATES</option>
+            <option value="1">COM_KAARBOOKING_STATE_SHOWN</option>
+            <option value="0">COM_KAARBOOKING_STATE_HIDDEN</option>
+        </field>
+    </fields>
+    <fields name="list">
+        <field name="limit" type="limitbox" label="JGLOBAL_LIST_LIMIT" default="20" class="js-select-submit-on-change" />
+    </fields>
+</form>

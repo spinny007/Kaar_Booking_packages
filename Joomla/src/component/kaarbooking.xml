@@ -2,7 +2,7 @@
 <extension type="component" method="upgrade">
     <name>COM_KAARBOOKING</name>
     <element>com_kaarbooking</element>
-    <version>0.10.0</version>
+    <version>0.11.0</version>
     <creationDate>2026-10</creationDate>
     <author>Kaar Booking</author>
     <license>GNU General Public License version 2 or later</license>
@@ -36,21 +36,13 @@
         <folder>js</folder>
     </media>
     <administration>
-        <menu view="dashboard" img="class:calendar">COM_KAARBOOKING</menu>
+        <menu view="bookings" img="class:calendar">COM_KAARBOOKING</menu>
         <submenu>
-            <menu link="option=com_kaarbooking&amp;view=dashboard">COM_KAARBOOKING_MENU_DASHBOARD</menu>
-            <menu link="option=com_kaarbooking&amp;view=onboarding">COM_KAARBOOKING_MENU_ONBOARDING</menu>
             <menu link="option=com_kaarbooking&amp;view=bookings">COM_KAARBOOKING_MENU_BOOKINGS</menu>
+            <menu link="option=com_kaarbooking&amp;view=calendar">COM_KAARBOOKING_MENU_CALENDAR</menu>
+            <menu link="option=com_kaarbooking&amp;view=vehicles">COM_KAARBOOKING_MENU_FLEET</menu>
             <menu link="option=com_kaarbooking&amp;view=customers">COM_KAARBOOKING_MENU_CUSTOMERS</menu>
-            <menu link="option=com_kaarbooking&amp;view=livetrips">COM_KAARBOOKING_MENU_LIVE_TRIPS</menu>
-            <menu link="option=com_kaarbooking&amp;view=vehicles">COM_KAARBOOKING_MENU_VEHICLES</menu>
-            <menu link="option=com_kaarbooking&amp;view=inspections">COM_KAARBOOKING_MENU_INSPECTIONS</menu>
-            <menu link="option=com_kaarbooking&amp;view=drivers">COM_KAARBOOKING_MENU_DRIVERS</menu>
-            <menu link="option=com_kaarbooking&amp;view=companies">COM_KAARBOOKING_MENU_COMPANIES</menu>
             <menu link="option=com_kaarbooking&amp;view=packages">COM_KAARBOOKING_MENU_PACKAGES</menu>
-            <menu link="option=com_kaarbooking&amp;view=kyc">COM_KAARBOOKING_MENU_KYC</menu>
-            <menu link="option=com_kaarbooking&amp;view=vehicletypes">COM_KAARBOOKING_MENU_VEHICLE_TYPES</menu>
-            <menu link="option=com_kaarbooking&amp;view=priceplans">COM_KAARBOOKING_MENU_PRICE_PLANS</menu>
         </submenu>
         <files folder="administrator">
             <folder>services</folder>

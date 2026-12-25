@@ -174,7 +174,7 @@ final class BookingNotifier
         $closed = in_array($booking['status'], ['cancelled', 'rejected'], true);
 
         return match ($event) {
-            'booking.cancelled', 'driver.released', 'booking.payment_attention' => false,
+            'booking.cancelled', 'booking.customer_cancelled', 'driver.released', 'booking.payment_attention' => false,
             'booking.quoted' => $booking['status'] !== 'pending_payment',
             default => $closed,
         };

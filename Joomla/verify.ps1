@@ -8,11 +8,11 @@ function Require-Path([string]$Path) { if (-not (Test-Path -LiteralPath $Path)) 
 
 $required = @(
     'src\pkg_kaarbooking.xml','src\package-script.php','src\component\kaarbooking.xml','src\component\administrator\sql\install.mysql.utf8.sql',
-    'src\component\script.php','src\component\administrator\sql\updates\mysql\0.2.0.sql','src\component\administrator\sql\updates\mysql\0.3.0.sql','src\component\administrator\sql\updates\mysql\0.5.0.sql','src\component\administrator\sql\updates\mysql\0.6.0.sql','src\component\administrator\sql\updates\mysql\0.7.0.sql','src\component\administrator\sql\updates\mysql\0.8.0.sql','src\component\administrator\sql\updates\mysql\0.8.2.sql','src\component\administrator\sql\updates\mysql\0.8.3.sql','src\component\administrator\sql\updates\mysql\0.9.0.sql','src\component\administrator\sql\updates\mysql\0.9.1.sql','src\component\administrator\sql\updates\mysql\0.9.2.sql','src\component\administrator\sql\updates\mysql\0.10.0.sql','src\language\en-GB\en-GB.pkg_kaarbooking.sys.ini',
+    'src\component\script.php','src\component\administrator\sql\updates\mysql\0.2.0.sql','src\component\administrator\sql\updates\mysql\0.3.0.sql','src\component\administrator\sql\updates\mysql\0.5.0.sql','src\component\administrator\sql\updates\mysql\0.6.0.sql','src\component\administrator\sql\updates\mysql\0.7.0.sql','src\component\administrator\sql\updates\mysql\0.8.0.sql','src\component\administrator\sql\updates\mysql\0.8.2.sql','src\component\administrator\sql\updates\mysql\0.8.3.sql','src\component\administrator\sql\updates\mysql\0.9.0.sql','src\component\administrator\sql\updates\mysql\0.9.1.sql','src\component\administrator\sql\updates\mysql\0.9.2.sql','src\component\administrator\sql\updates\mysql\0.10.0.sql','src\component\administrator\sql\updates\mysql\0.11.0.sql','src\language\en-GB\en-GB.pkg_kaarbooking.sys.ini',
     'src\modules\mod_kaarbooking_booking_form\mod_kaarbooking_booking_form.xml',
     'src\modules\mod_kaarbooking_package_grid\mod_kaarbooking_package_grid.xml',
     'src\plugins\api-authentication\kaarbooking\kaarbooking.xml','src\plugins\webservices\kaarbooking\kaarbooking.xml',
-    'src\plugins\task\kaarbooking\kaarbooking.xml','API_SECURITY.md','API_CONTRACT.md','PRODUCT_PLAN.md','USER_GUIDE.md','RELEASE_0.9.1.md','RELEASE_0.9.2.md','RELEASE_0.10.0.md'
+    'src\plugins\task\kaarbooking\kaarbooking.xml','API_SECURITY.md','API_CONTRACT.md','PRODUCT_PLAN.md','USER_GUIDE.md','RELEASE_0.9.1.md','RELEASE_0.9.2.md','RELEASE_0.10.0.md','RELEASE_0.11.0.md'
 )
 foreach ($item in $required) { Require-Path (Join-Path $root $item) }
 $packageManifestSource=Get-Content -LiteralPath (Join-Path $root 'src\pkg_kaarbooking.xml') -Raw
@@ -24,7 +24,7 @@ foreach ($item in @('src\component\administrator\src\View\Livetrips\HtmlView.php
 foreach ($item in @('src\component\administrator\src\View\Onboarding\HtmlView.php','src\component\administrator\src\Controller\OnboardingController.php','src\component\administrator\tmpl\onboarding\default.php')) { Require-Path (Join-Path $root $item) }
 foreach ($item in @('src\component\administrator\src\Controller\DemoController.php','USER_GUIDE_ARTICLE.html')) { Require-Path (Join-Path $root $item) }
 foreach ($item in @('src\component\administrator\layouts\workspace.php','src\component\media\css\administrator.css','src\component\api\src\Controller\SystemController.php')) { Require-Path (Join-Path $root $item) }
-foreach ($item in @('src\component\administrator\src\View\Customers\HtmlView.php','src\component\administrator\src\Controller\CustomersController.php','src\component\administrator\tmpl\customers\default.php','src\component\api\src\Controller\CustomerController.php')) { Require-Path (Join-Path $root $item) }
+foreach ($item in @('src\component\administrator\src\View\Customers\HtmlView.php','src\component\administrator\src\Controller\CustomersController.php','src\component\administrator\tmpl\customer\default.php','src\component\administrator\forms\filter_customers.xml','src\component\api\src\Controller\CustomerController.php')) { Require-Path (Join-Path $root $item) }
 foreach ($item in @('src\component\administrator\src\Domain\Payment\RazorpaySignature.php','src\component\administrator\src\Infrastructure\Payment\RazorpayGateway.php','src\component\api\src\Controller\PaymentsController.php','tests\Unit\RazorpaySignatureTest.php')) { Require-Path (Join-Path $root $item) }
 foreach ($item in @('src\component\administrator\src\Domain\Booking\AllocationPolicy.php','tests\Unit\AllocationPolicyTest.php')) { Require-Path (Join-Path $root $item) }
 foreach ($item in @('src\component\administrator\src\Domain\Compliance\ComplianceResult.php','src\component\administrator\src\Domain\Compliance\ComplianceEvaluator.php','src\component\administrator\src\Application\Compliance\ComplianceRecalculationService.php','src\component\administrator\src\Controller\ComplianceController.php','tests\Unit\ComplianceEvaluatorTest.php','tests\Unit\ComplianceMigrationTest.php')) { Require-Path (Join-Path $root $item) }
@@ -54,9 +54,10 @@ $apiBase=Get-Content -LiteralPath (Join-Path $root 'src\component\api\src\Contro
 foreach($marker in @('sendHeaders()','apiSessions()','X-Kaar-API-Version','X-Request-ID','X-Content-Type-Options','pagination','requestId')){if($apiBase -notmatch [regex]::Escape($marker)){$errors.Add("API response contract is missing: $marker")}}
 $adminAssets=Get-Content -LiteralPath (Join-Path $root 'src\component\media\joomla.asset.json') -Raw
 if($adminAssets -notmatch 'com_kaarbooking.admin'){$errors.Add('Shared administrator workspace stylesheet is not registered.')}
-$dashboardTemplate=Get-Content -LiteralPath (Join-Path $root 'src\component\administrator\tmpl\dashboard\default.php') -Raw
-if($dashboardTemplate -notmatch "LayoutHelper::render\('workspace'"){$errors.Add('Dashboard is not using the shared operations workspace.')}
-if($dashboardTemplate -notmatch 'demo.install' -or $dashboardTemplate -notmatch 'form.token'){$errors.Add('Dashboard demo-data action is missing its protected form.')}
+$deskTemplate=Get-Content -LiteralPath (Join-Path $root 'src\component\administrator\tmpl\bookings\default_intro.php') -Raw
+$listTemplate=Get-Content -LiteralPath (Join-Path $root 'src\component\administrator\tmpl\recordlist\default.php') -Raw
+if($listTemplate -notmatch "LayoutHelper::render\('workspace'" -or $listTemplate -notmatch 'searchtools' -or $listTemplate -notmatch 'getListFooter'){$errors.Add('Lists must share the area tabs, search tools and pagination.')}
+if($deskTemplate -notmatch 'demo.install' -or $deskTemplate -notmatch 'form.token'){$errors.Add('Bookings desk demo-data action is missing its protected form.')}
 $demoController=Get-Content -LiteralPath (Join-Path $root 'src\component\administrator\src\Controller\DemoController.php') -Raw
 foreach($marker in @("authorise('core.admin'", "checkToken('post')", 'assertOperationalTablesAreEmpty', 'transactionStart', 'demo_data.installed')){if($demoController -notmatch [regex]::Escape($marker)){$errors.Add("Demo-data installer is missing safety control: $marker")}}
 if($demoController -match "insertObject\([^\r\n]+\(object\)"){$errors.Add('Demo-data installer passes a temporary object to insertObject, which Joomla requires by reference.')}
@@ -70,7 +71,7 @@ $installer=Get-Content -LiteralPath (Join-Path $root 'src\component\script.php')
 if($installer -notmatch 'MOD_KAARBOOKING_PACKAGE_GRID' -or $installer -notmatch "#__modules"){$errors.Add('Installer is missing the legacy raw module-title repair.')}
 $onboardingController=Get-Content -LiteralPath (Join-Path $root 'src\component\administrator\src\Controller\OnboardingController.php') -Raw
 foreach($marker in @('#__kaar_driver_vehicle_assignments','inspection','#__kaar_audit_log','kaarbooking.assignment.manage')){if($onboardingController -notmatch [regex]::Escape($marker)){$errors.Add("Onboarding assignment workflow is missing: $marker")}}
-if($dashboardTemplate -notmatch 'COM_KAARBOOKING_VERSION' -or $dashboardTemplate -notmatch 'version'){$errors.Add('Dashboard does not render the installed component version.')}
+if($deskTemplate -notmatch 'COM_KAARBOOKING_VERSION' -or $deskTemplate -notmatch 'version'){$errors.Add('Bookings desk does not render the installed component version.')}
 $configFile=Get-Content -LiteralPath (Join-Path $root 'src\component\administrator\config.xml') -Raw
 foreach($field in @('api_enabled','api_otp_login_enabled','api_booking_enabled','api_realtime_enabled','api_kyc_enabled','driver_location_interval_seconds','google_maps_browser_key')){if($configFile -notmatch ('name="'+[regex]::Escape($field)+'"')){$errors.Add("Component option missing: $field")}}
 foreach($field in @('payment_provider','razorpay_key_id','manual_payment_enabled','manual_payment_qr_url')){if($configFile -notmatch ('name="'+[regex]::Escape($field)+'"')){$errors.Add("Payment option missing: $field")}}
@@ -90,10 +91,11 @@ if($checkoutController -notmatch 'pricing_snapshot' -or $checkoutController -not
 foreach($marker in @('billing','passengers','#__kaar_booking_passengers')){if($checkoutController -notmatch [regex]::Escape($marker)){$errors.Add("Checkout is missing structured $marker data.")}}
 $tripController=Get-Content -LiteralPath (Join-Path $root 'src\component\site\src\Controller\TripController.php') -Raw
 if($tripController -notmatch 'checkToken' -or $tripController -notmatch [regex]::Escape('links()->open') -or $tripController -notmatch 'completeCheckout'){$errors.Add('Website payment must require a form token, a valid signed link and server-side verification.')}
-$adminBookingsView=Get-Content -LiteralPath (Join-Path $root 'src\component\administrator\src\View\Bookings\HtmlView.php') -Raw
-foreach($filter in @('filter_status','filter_payment','filter_source','filter_product','filter_service','filter_assignment')){if($adminBookingsView -notmatch ("getCmd\('"+[regex]::Escape($filter)+"', ''\)")){$errors.Add("Booking filter $filter must default to an empty string.")}}
-$adminBookingsTemplate=Get-Content -LiteralPath (Join-Path $root 'src\component\administrator\tmpl\bookings\default.php') -Raw
-foreach($legacyKey in @('JOPTION_SELECT','JFILTER','JAPPLY')){if($adminBookingsTemplate -match ("Text::_\('"+[regex]::Escape($legacyKey)+"'\)")){$errors.Add("Bookings view uses unavailable language key $legacyKey.")}}
+$oldMenu=$componentManifest -match 'view=dashboard'
+if($oldMenu){$errors.Add('The administrator menu still opens the removed dashboard.')}
+foreach($list in @('bookings','vehicles','drivers','companies','packages','vehicletypes','priceplans','inspections','kyc','customers')){Require-Path (Join-Path $root "src\component\administrator\forms\filter_$list.xml")}
+$cancelService=Get-Content -LiteralPath (Join-Path $root 'src\component\administrator\src\Application\Booking\CancelByCustomer.php') -Raw
+if($tripController -notmatch [regex]::Escape('customerBookings()->find') -or $cancelService -notmatch 'cancel_requested'){$errors.Add('Customers may cancel only their own bookings, and paid ones only by request.')}
 $adminBookingController=Get-Content -LiteralPath (Join-Path $root 'src\component\administrator\src\Controller\BookingController.php') -Raw
 $assignService=Get-Content -LiteralPath (Join-Path $root 'src\component\administrator\src\Application\Booking\AssignBooking.php') -Raw
 if($adminBookingController -notmatch [regex]::Escape('kaarbooking.booking.allocate') -or $adminBookingController -notmatch 'checkToken'){$errors.Add('Booking allocation is missing its permission or form token check.')}
@@ -110,7 +112,7 @@ if ($phpCommand) {
 } else { $warnings.Add("PHP executable '$PhpPath' was not found; PHP lint and PHPUnit were not run. Pass -PhpPath with its full path.") }
 
 if (-not $SkipBuild -and $errors.Count -eq 0) { & (Join-Path $root 'build.ps1') | Out-Null }
-$package = Join-Path $root 'build\pkg_kaarbooking_0.10.0.zip'
+$package = Join-Path $root 'build\pkg_kaarbooking_0.11.0.zip'
 if (-not $SkipBuild) {
     Require-Path $package
     if (Test-Path -LiteralPath $package) {
@@ -121,14 +123,14 @@ if (-not $SkipBuild) {
             foreach ($entry in @('pkg_kaarbooking.xml','script.php','com_kaarbooking.zip','mod_kaarbooking_booking_form.zip','mod_kaarbooking_package_grid.zip','plg_api-authentication_kaarbooking.zip','plg_webservices_kaarbooking.zip','plg_task_kaarbooking.zip')) { if ($entry -notin $names) { $errors.Add("Package archive missing $entry") } }
             if ($names | Where-Object { $_ -match '\\' }) { $errors.Add('Package contains Windows-style ZIP paths; Joomla archives must use portable forward slashes.') }
             $manifestEntry=$archive.GetEntry('pkg_kaarbooking.xml')
-            if($manifestEntry){$reader=[IO.StreamReader]::new($manifestEntry.Open());try{$packageXml=[xml]$reader.ReadToEnd();if($packageXml.extension.type -ne 'package'){$errors.Add('Root manifest type must be package.')}if($packageXml.extension.packagename -ne 'kaarbooking'){$errors.Add('Root manifest packagename must be kaarbooking.')}if($packageXml.extension.version -ne '0.10.0'){$errors.Add('Root manifest version does not match the release.')}if([string]::IsNullOrWhiteSpace($packageXml.extension.description.InnerText)){$errors.Add('Root manifest description is empty.')}}finally{$reader.Dispose()}}
+            if($manifestEntry){$reader=[IO.StreamReader]::new($manifestEntry.Open());try{$packageXml=[xml]$reader.ReadToEnd();if($packageXml.extension.type -ne 'package'){$errors.Add('Root manifest type must be package.')}if($packageXml.extension.packagename -ne 'kaarbooking'){$errors.Add('Root manifest packagename must be kaarbooking.')}if($packageXml.extension.version -ne '0.11.0'){$errors.Add('Root manifest version does not match the release.')}if([string]::IsNullOrWhiteSpace($packageXml.extension.description.InnerText)){$errors.Add('Root manifest description is empty.')}}finally{$reader.Dispose()}}
             $nested=@{
-                'com_kaarbooking.zip'=@('kaarbooking.xml','component','0.10.0');
-                'mod_kaarbooking_booking_form.zip'=@('mod_kaarbooking_booking_form.xml','module','0.10.0');
-                'mod_kaarbooking_package_grid.zip'=@('mod_kaarbooking_package_grid.xml','module','0.10.0');
-                'plg_api-authentication_kaarbooking.zip'=@('kaarbooking.xml','plugin','0.10.0');
-                'plg_webservices_kaarbooking.zip'=@('kaarbooking.xml','plugin','0.10.0');
-                'plg_task_kaarbooking.zip'=@('kaarbooking.xml','plugin','0.10.0')
+                'com_kaarbooking.zip'=@('kaarbooking.xml','component','0.11.0');
+                'mod_kaarbooking_booking_form.zip'=@('mod_kaarbooking_booking_form.xml','module','0.11.0');
+                'mod_kaarbooking_package_grid.zip'=@('mod_kaarbooking_package_grid.xml','module','0.11.0');
+                'plg_api-authentication_kaarbooking.zip'=@('kaarbooking.xml','plugin','0.11.0');
+                'plg_webservices_kaarbooking.zip'=@('kaarbooking.xml','plugin','0.11.0');
+                'plg_task_kaarbooking.zip'=@('kaarbooking.xml','plugin','0.11.0')
             }
             foreach($archiveName in $nested.Keys){$outerEntry=$archive.GetEntry($archiveName);if(!$outerEntry){continue};$memory=[IO.MemoryStream]::new();$source=$outerEntry.Open();try{$source.CopyTo($memory)}finally{$source.Dispose()};$memory.Position=0;$inner=[IO.Compression.ZipArchive]::new($memory,[IO.Compression.ZipArchiveMode]::Read,$false);try{$innerNames=@($inner.Entries|ForEach-Object FullName);if($innerNames|Where-Object{$_ -match '\\'}){$errors.Add("$archiveName contains Windows-style ZIP paths.")};$expected=$nested[$archiveName];$innerManifest=$inner.GetEntry($expected[0]);if(!$innerManifest){$errors.Add("$archiveName is missing manifest $($expected[0]).");continue};$innerReader=[IO.StreamReader]::new($innerManifest.Open());try{$innerXml=[xml]$innerReader.ReadToEnd();if($innerXml.extension.type -ne $expected[1]){$errors.Add("$archiveName manifest has incorrect extension type.")};if($innerXml.extension.version -ne $expected[2]){$errors.Add("$archiveName manifest version does not match the package.")};if([string]::IsNullOrWhiteSpace([string]$innerXml.extension.name)){$errors.Add("$archiveName manifest has no name.")};if([string]::IsNullOrWhiteSpace([string]$innerXml.extension.description)){$errors.Add("$archiveName manifest has no description.")}}finally{$innerReader.Dispose()}}catch{$errors.Add("$archiveName manifest is invalid: $($_.Exception.Message)")}finally{$inner.Dispose();$memory.Dispose()}}
         } finally { $archive.Dispose() }

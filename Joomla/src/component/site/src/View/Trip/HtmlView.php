@@ -10,6 +10,7 @@ use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\CMS\Uri\Uri;
+use KaarBooking\Component\KaarBooking\Administrator\Application\Booking\CancelByCustomer;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\TripTime;
 
 final class HtmlView extends BaseHtmlView
@@ -28,6 +29,11 @@ final class HtmlView extends BaseHtmlView
     public ?array $driver = null;
     /** @var array<string, string> */
     public array $manual = [];
+    /** @var list<array<string, mixed>> Payments received */
+    public array $payments = [];
+    public bool $owner = false;
+    /** "cancel", "request" or empty. Only the signed-in owner can cancel, because a link can be forwarded. */
+    public string $cancel = '';
     public bool $payable = false;
     public bool $online = false;
     public bool $openCheckout = false;
@@ -38,10 +44,19 @@ final class HtmlView extends BaseHtmlView
         $app = Factory::getApplication();
         $input = $app->getInput();
         $services = $app->bootComponent('com_kaarbooking')->services();
-        $this->access = ['ref' => $input->getString('ref', ''), 'e' => $input->getInt('e'), 's' => $input->getCmd('s', '')];
-        $this->booking = $services->links()->open($this->access['ref'], $this->access['e'], $this->access['s'])
+        $this->access = ['ref' => $input->getString('ref', ''), 'e' => $input->getInt('e', 0), 's' => $input->getCmd('s', '')];
+        $owned = $services->customerBookings()->find((int) $app->getIdentity()->id, $this->access['ref']);
+        $this->booking = $services->links()->open($this->access['ref'], $this->access['e'], $this->access['s']) ?? $owned
             ?? throw new \RuntimeException(Text::_('COM_KAARBOOKING_LINK_INVALID'), 404);
         $id = (int) $this->booking['id'];
+
+        if ($owned) {
+            // The owner came from My bookings, so the forms on this page need the key of this booking.
+            $this->access = $this->booking['access_nonce'] ? $services->links()->query($this->booking) : $this->access;
+            $this->owner = true;
+            $this->cancel = CancelByCustomer::option($this->booking, gmdate(TripTime::SQL));
+        }
+
         $this->time = $services->time();
 
         // The address contains the key to this booking, so keep it out of caches, search results and referrers.
@@ -63,6 +78,11 @@ final class HtmlView extends BaseHtmlView
             $this->online = $services->payments()->onlineAvailable();
             $this->manual = $this->manualPayment($services->params());
         }
+
+        $this->payments = $services->db()->setQuery(
+            "SELECT provider, provider_payment_id, amount, currency, verified_at FROM #__kaar_payments WHERE status = 'captured' AND booking_id = " . $id . ' ORDER BY id'
+        )->loadAssocList() ?: [];
+        $assets->useScript('com_kaarbooking.booking');
 
         if (in_array($this->booking['status'], ['allocated', 'in_progress', 'completed'], true)) {
             $resources = $services->bookings()->resources($id);

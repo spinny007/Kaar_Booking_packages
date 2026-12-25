@@ -25,7 +25,7 @@ final class VehiclesController extends BaseController
         }
 
         $input = $this->input->post;
-        $vehicleId = $input->getInt('vehicle_id');
+        $vehicleId = $input->getInt('vehicle_id', 0);
         $result = $input->getCmd('result', '');
         $date = $input->getString('inspection_date', '');
         $nextDue = $input->getString('next_due_date', '');
@@ -46,7 +46,7 @@ final class VehiclesController extends BaseController
                 }
 
                 $row = (object) [
-                    'vehicle_id' => $vehicleId, 'driver_id' => $input->getInt('driver_id') ?: null, 'inspector_id' => (int) $user->id,
+                    'vehicle_id' => $vehicleId, 'driver_id' => $input->getInt('driver_id', 0) ?: null, 'inspector_id' => (int) $user->id,
                     'inspection_date' => $date, 'result' => $result, 'odometer_km' => $input->getFloat('odometer_km') ?: null,
                     'checklist_json' => json_encode($checks, JSON_THROW_ON_ERROR), 'notes' => trim($input->getString('notes', '')),
                     'next_due_date' => $nextDue !== '' ? $nextDue : null, 'created' => $now, 'modified' => null,

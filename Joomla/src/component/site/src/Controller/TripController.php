@@ -38,12 +38,34 @@ final class TripController extends BaseController
         });
     }
 
+    /** Needs the account that owns the booking; a forwarded link must not be enough to cancel a trip. */
+    public function cancel(): void
+    {
+        $this->checkToken();
+        $services = $this->app->bootComponent('com_kaarbooking')->services();
+        $userId = (int) $this->app->getIdentity()->id;
+        $booking = $services->customerBookings()->find($userId, $this->input->post->getString('ref', ''))
+            ?? throw new \RuntimeException(Text::_('COM_KAARBOOKING_BOOKING_NOT_YOURS'), 404);
+
+        try {
+            $result = $services->cancelByCustomer()->execute($booking, $this->input->post->getString('reason', ''), $userId);
+            $this->app->enqueueMessage(Text::_($result === 'cancel' ? 'COM_KAARBOOKING_CANCEL_DONE' : 'COM_KAARBOOKING_CANCEL_ASKED'), 'success');
+        } catch (\DomainException $error) {
+            $this->app->enqueueMessage($error->getMessage(), 'error');
+        } catch (\Throwable $error) {
+            Log::add('Kaar Booking cancellation failed: ' . $error->getMessage(), Log::ERROR, 'kaarbooking');
+            $this->app->enqueueMessage(Text::_('COM_KAARBOOKING_CANCEL_PROBLEM'), 'error');
+        }
+
+        $this->setRedirect(Route::_('index.php?option=com_kaarbooking&view=trip&ref=' . rawurlencode((string) $booking['reference']), false));
+    }
+
     private function withBooking(callable $action): void
     {
         $this->checkToken();
         $services = $this->app->bootComponent('com_kaarbooking')->services();
         $input = $this->input->post;
-        $booking = $services->links()->open($input->getString('ref', ''), $input->getInt('e'), $input->getCmd('s', ''));
+        $booking = $services->links()->open($input->getString('ref', ''), $input->getInt('e', 0), $input->getCmd('s', ''));
 
         if (!$booking) {
             throw new \RuntimeException(Text::_('COM_KAARBOOKING_LINK_INVALID'), 404);

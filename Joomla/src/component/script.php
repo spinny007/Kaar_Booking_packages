@@ -61,6 +61,16 @@ final class Com_KaarbookingInstallerScript
             '/components/com_kaarbooking/tmpl/paymentresult/default.xml',
             '/administrator/components/com_kaarbooking/src/Controller/CompaniesController.php',
             '/administrator/components/com_kaarbooking/src/Controller/PackagesController.php',
+            '/administrator/components/com_kaarbooking/src/View/Dashboard/HtmlView.php',
+            '/administrator/components/com_kaarbooking/tmpl/dashboard/default.php',
+            '/administrator/components/com_kaarbooking/tmpl/bookings/default.php',
+            '/administrator/components/com_kaarbooking/tmpl/companies/default.php',
+            '/administrator/components/com_kaarbooking/tmpl/customers/default.php',
+            '/administrator/components/com_kaarbooking/tmpl/drivers/default.php',
+            '/administrator/components/com_kaarbooking/tmpl/inspections/default.php',
+            '/administrator/components/com_kaarbooking/tmpl/kyc/default.php',
+            '/administrator/components/com_kaarbooking/tmpl/packages/default.php',
+            '/administrator/components/com_kaarbooking/tmpl/vehicles/default.php',
         ] as $file) {
             if (is_file(JPATH_ROOT . $file)) {
                 unlink(JPATH_ROOT . $file);

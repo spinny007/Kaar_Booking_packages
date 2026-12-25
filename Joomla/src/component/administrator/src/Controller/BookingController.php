@@ -27,15 +27,23 @@ final class BookingController extends BaseController
             $data[$field] = $input->getString($field, '');
         }
 
-        $isPackage = $input->getCmd('product_type') === 'package';
         $data['passengers'] = $input->getInt('passengers', 1);
-        $data['vehicle_type_id'] = $isPackage ? 0 : $input->getInt('vehicle_type_id');
-        $data['package_id'] = $isPackage ? $input->getInt('package_id') : 0;
+        $data['vehicle_type_id'] = $input->getInt('vehicle_type_id', 0);
+        $data['package_id'] = $input->getInt('package_id', 0);
         $id = 0;
         $this->run(function () use ($data, &$id): void {
             $id = (int) $this->services()->request()->execute($data, 'phone', $this->actor())['id'];
         }, 'COM_KAARBOOKING_BOOKING_CREATED');
-        $this->back($id);
+
+        if ($id > 0) {
+            $this->back($id);
+
+            return;
+        }
+
+        // Keep what was typed so the operator only fixes the problem while the customer is on the line.
+        $this->app->setUserState('com_kaarbooking.phone.data', $data);
+        $this->setRedirect(Route::_('index.php?option=com_kaarbooking&view=phonebooking', false));
     }
 
     public function quote(): void
@@ -95,8 +103,8 @@ final class BookingController extends BaseController
     /** @param callable(int, int): mixed $action */
     private function act(callable $action, string $success): void
     {
-        $id = $this->input->post->getInt('id');
-        $version = $this->input->post->getInt('version');
+        $id = $this->input->post->getInt('id', 0);
+        $version = $this->input->post->getInt('version', 0);
         $this->run(static fn () => $action($id, $version), $success);
         $this->back($id);
     }
@@ -117,7 +125,7 @@ final class BookingController extends BaseController
     /** @return array{int, int|null} */
     private function resources(): array
     {
-        return [$this->input->post->getInt('vehicle_id'), $this->input->post->getInt('driver_id') ?: null];
+        return [$this->input->post->getInt('vehicle_id', 0), $this->input->post->getInt('driver_id', 0) ?: null];
     }
 
     private function guard(string $permission): void

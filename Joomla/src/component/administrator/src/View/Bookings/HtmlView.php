@@ -7,127 +7,97 @@ namespace KaarBooking\Component\KaarBooking\Administrator\View\Bookings;
 defined('_JEXEC') or die;
 
 use Joomla\CMS\Factory;
-use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
-use Joomla\Database\DatabaseInterface;
+use Joomla\CMS\Language\Text;
+use Joomla\CMS\Router\Route;
+use Joomla\CMS\Toolbar\ToolbarHelper;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\BookingQueue;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\TripTime;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Pricing\Money;
+use KaarBooking\Component\KaarBooking\Administrator\View\Entity\RecordListView;
+use KaarBooking\Component\KaarBooking\Administrator\View\Ui;
 
-final class HtmlView extends BaseHtmlView
+/** The office's home screen: what needs doing, soonest departure first, with one next step for each booking. */
+final class HtmlView extends RecordListView
 {
-    /** @var list<array<string, mixed>> */
-    public array $items = [];
-    /** @var list<array<string, mixed>> */
-    public array $packages = [];
-    /** @var list<array<string, mixed>> */
-    public array $types = [];
-    /** @var array<int, array<string, array<string, mixed>>> */
-    public array $allocations = [];
+    private const NEXT = [
+        'draft' => 'SET_PRICE', 'pending_admin_review' => 'SET_PRICE', 'quoted' => 'SET_PRICE', 'pending_payment' => 'NEXT_PAYMENT',
+        'paid_pending_confirmation' => 'CONFIRM_ASSIGN', 'confirmed' => 'CONFIRM_ASSIGN', 'allocated' => 'START_TRIP', 'in_progress' => 'COMPLETE_TRIP',
+    ];
+
+    public array $columns = [
+        'departure_at' => 'COM_KAARBOOKING_DEPARTURE',
+        'customer' => 'COM_KAARBOOKING_CUSTOMER',
+        'trip' => 'COM_KAARBOOKING_TRIP',
+        'resources' => 'COM_KAARBOOKING_RESOURCES',
+        'status' => 'JSTATUS',
+        'total_amount' => 'COM_KAARBOOKING_PAYMENT',
+        'next' => 'COM_KAARBOOKING_NEXT_ACTION',
+    ];
+    public BookingQueue $queue;
     /** @var array<string, int> */
-    public array $stats = [];
-    /** @var array<string, string> */
-    public array $filters = [];
-    public TripTime $time;
+    public array $counts = [];
+    /** @var array{blocked: int, expiring: int} */
+    public array $papers = ['blocked' => 0, 'expiring' => 0];
+    public bool $canInstallDemo = false;
+    public string $version = '';
+    private TripTime $time;
 
-    public function display($tpl = null): void
+    public function cell(string $column, array $item): string
     {
-        $app = Factory::getApplication();
-
-        if (!$app->getIdentity()->authorise('core.manage', 'com_kaarbooking')) {
-            throw new \RuntimeException('Not authorised', 403);
-        }
-
-        $db = Factory::getContainer()->get(DatabaseInterface::class);
-        $this->time = $app->bootComponent('com_kaarbooking')->services()->time();
-        $this->filters = [
-            'search' => trim((string) $app->input->getString('filter_search', '')),
-            'status' => $app->input->getCmd('filter_status', ''),
-            'payment' => $app->input->getCmd('filter_payment', ''),
-            'source' => $app->input->getCmd('filter_source', ''),
-            'product' => $app->input->getCmd('filter_product', ''),
-            'service' => $app->input->getCmd('filter_service', ''),
-            'vehicle_type' => (string) $app->input->getInt('filter_vehicle_type'),
-            'assignment' => $app->input->getCmd('filter_assignment', ''),
-            'from' => (string) $app->input->getString('filter_from', ''),
-            'to' => (string) $app->input->getString('filter_to', ''),
-        ];
-
-        $query = $db->getQuery(true)->select('b.*')->from($db->quoteName('#__kaar_bookings', 'b'));
-
-        if ($this->filters['search'] !== '') {
-            $needle = $db->quote('%' . $this->filters['search'] . '%');
-            $query->where('(b.reference LIKE ' . $needle . ' OR b.customer_name LIKE ' . $needle . ' OR b.customer_phone LIKE ' . $needle . ')');
-        }
-
-        $columnFilters = [
-            'status' => 'status',
-            'payment_status' => 'payment',
-            'source' => 'source',
-            'product_type' => 'product',
-            'service_type' => 'service',
-        ];
-
-        foreach ($columnFilters as $column => $filter) {
-            if ($this->filters[$filter] !== '') {
-                $query->where('b.' . $db->quoteName($column) . ' = ' . $db->quote($this->filters[$filter]));
-            }
-        }
-
-        if ((int) $this->filters['vehicle_type'] > 0) {
-            $query->where('b.vehicle_type_id = ' . (int) $this->filters['vehicle_type']);
-        }
-
-        if ($this->filters['assignment'] === 'unassigned') {
-            $query->where('NOT EXISTS (SELECT 1 FROM #__kaar_booking_resources br WHERE br.booking_id = b.id AND br.status = ' . $db->quote('allocated') . ')');
-        } elseif ($this->filters['assignment'] === 'assigned') {
-            $query->where('EXISTS (SELECT 1 FROM #__kaar_booking_resources br WHERE br.booking_id = b.id AND br.status = ' . $db->quote('allocated') . ')');
-        }
-
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $this->filters['from'])) {
-            $query->where('b.departure_at >= ' . $db->quote($this->time->parse($this->filters['from'])->format(TripTime::SQL)));
-        }
-
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $this->filters['to'])) {
-            $query->where('b.departure_at < ' . $db->quote($this->time->parse($this->filters['to'])->modify('+1 day')->format(TripTime::SQL)));
-        }
-
-        // Bookings waiting for the operator come first, soonest departure at the top.
-        $query->order("CASE WHEN b.attention_code IS NOT NULL OR b.status IN ('pending_admin_review','paid_pending_confirmation','confirmed') THEN 0 WHEN b.status IN ('quoted','pending_payment','allocated','in_progress') THEN 1 ELSE 2 END, b.departure_at");
-        $this->items = $db->setQuery($query, 0, 500)->loadAssocList() ?: [];
-        $this->packages = $db->setQuery('SELECT id,title FROM #__kaar_packages WHERE state=1 ORDER BY title')->loadAssocList() ?: [];
-        $this->types = $db->setQuery('SELECT id,title FROM #__kaar_vehicle_types WHERE state=1 ORDER BY ordering,title')->loadAssocList() ?: [];
-
-        $this->loadAllocations($db);
-        $today = $this->time->local(gmdate(TripTime::SQL))->setTime(0, 0)->setTimezone(new \DateTimeZone('UTC'));
-        $this->stats = [
-            'total' => (int) $db->setQuery('SELECT COUNT(*) FROM #__kaar_bookings')->loadResult(),
-            'awaiting_action' => (int) $db->setQuery("SELECT COUNT(*) FROM #__kaar_bookings WHERE status IN ('pending_admin_review','paid_pending_confirmation')")->loadResult(),
-            'unassigned_confirmed' => (int) $db->setQuery("SELECT COUNT(*) FROM #__kaar_bookings b WHERE b.status='confirmed' AND NOT EXISTS (SELECT 1 FROM #__kaar_booking_resources br WHERE br.booking_id=b.id AND br.status='allocated')")->loadResult(),
-            'today' => (int) $db->setQuery('SELECT COUNT(*) FROM #__kaar_bookings WHERE departure_at >= ' . $db->quote($today->format(TripTime::SQL)) . ' AND departure_at < ' . $db->quote($today->modify('+1 day')->format(TripTime::SQL)))->loadResult(),
-        ];
-
-        parent::display($tpl);
+        return match ($column) {
+            'departure_at' => Ui::link('view=booking&id=' . (int) $item['id'], $this->time->display((string) $item['departure_at'], 'D j M, g:i a')) . '<small>' . Ui::text($item['reference']) . '</small>',
+            'customer' => Ui::text($item['customer_name']) . '<small>' . Ui::text($item['customer_phone']) . '</small>',
+            'trip' => Ui::text($item['origin_text'] . ($item['destination_text'] !== '' ? ' ' . Text::_('COM_KAARBOOKING_ROUTE_TO') . ' ' . $item['destination_text'] : ''))
+                . '<small>' . Ui::text(Ui::label('SERVICE_', (string) $item['service_type'])) . '</small>',
+            'resources' => Ui::text($item['vehicle'] ?? Text::_('COM_KAARBOOKING_UNASSIGNED')) . '<small>' . Ui::text($item['driver'] ?? ($item['driver_mode'] === 'self_drive' ? Text::_('COM_KAARBOOKING_SELF_DRIVE') : '')) . '</small>',
+            'status' => $item['attention_code']
+                ? Ui::badge(Ui::label('ATTENTION_', (string) $item['attention_code']), 'warning') . '<small>' . Ui::text(Ui::label('STATUS_', (string) $item['status'])) . '</small>'
+                : Ui::badge(Ui::label('STATUS_', (string) $item['status'])),
+            'total_amount' => (Money::toMinor((string) $item['total_amount']) > 0 ? Ui::text(Money::format(Money::toMinor((string) $item['total_amount']), (string) $item['currency'])) : '–')
+                . '<small>' . Ui::text(Ui::label('PAYMENT_', (string) $item['payment_status'])) . '</small>',
+            'next' => $this->nextStep($item),
+            default => parent::cell($column, $item),
+        };
     }
 
-    private function loadAllocations(DatabaseInterface $db): void
+    protected function title(): string
     {
-        $bookingIds = array_map(static fn (array $item): int => (int) $item['id'], $this->items);
+        return Text::plural('COM_KAARBOOKING_N_NEED_YOU', $this->counts[BookingQueue::Action->value]);
+    }
 
-        if ($bookingIds === []) {
-            return;
+    protected function prepare(): void
+    {
+        $model = $this->getModel();
+        $this->time = Factory::getApplication()->bootComponent('com_kaarbooking')->services()->time();
+        $this->queue = $model->getState('queue');
+        $this->counts = $model->getQueueCounts();
+        $this->papers = $model->getPaperWarnings();
+        $manifest = json_decode((string) Factory::getApplication()->bootComponent('com_kaarbooking')->services()->db()
+            ->setQuery("SELECT manifest_cache FROM #__extensions WHERE type = 'component' AND element = 'com_kaarbooking'")->loadResult(), true);
+        $this->version = (string) ($manifest['version'] ?? '');
+        $this->canInstallDemo = $this->counts[BookingQueue::All->value] === 0 && $this->user->authorise('core.admin', 'com_kaarbooking') && $model->isNewSite();
+    }
+
+    protected function toolbar(): void
+    {
+        if ($this->user->authorise('core.create', 'com_kaarbooking')) {
+            $this->getDocument()->getToolbar()->linkButton('new', 'COM_KAARBOOKING_NEW_PHONE_BOOKING')
+                ->url(Route::_('index.php?option=com_kaarbooking&view=phonebooking'))->icon('icon-phone')->buttonClass('btn btn-success');
         }
 
-        $query = $db->getQuery(true)
-            ->select([
-                'br.booking_id', 'br.resource_type', 'br.resource_id',
-                "CASE WHEN br.resource_type='vehicle' THEN v.registration_number ELSE d.display_name END AS resource_label",
-            ])
-            ->from($db->quoteName('#__kaar_booking_resources', 'br'))
-            ->join('LEFT', $db->quoteName('#__kaar_vehicles', 'v') . " ON br.resource_type='vehicle' AND v.id=br.resource_id")
-            ->join('LEFT', $db->quoteName('#__kaar_drivers', 'd') . " ON br.resource_type='driver' AND d.id=br.resource_id")
-            ->where('br.status = ' . $db->quote('allocated'))
-            ->where('br.booking_id IN (' . implode(',', $bookingIds) . ')');
-
-        foreach ($db->setQuery($query)->loadAssocList() ?: [] as $allocation) {
-            $this->allocations[(int) $allocation['booking_id']][(string) $allocation['resource_type']] = $allocation;
+        if ($this->user->authorise('core.admin', 'com_kaarbooking') || $this->user->authorise('core.options', 'com_kaarbooking')) {
+            ToolbarHelper::preferences('com_kaarbooking');
         }
+    }
+
+    /** @param array<string, mixed> $item */
+    private function nextStep(array $item): string
+    {
+        $status = (string) $item['status'];
+        $urgent = $item['attention_code'] || in_array($status, ['pending_admin_review', 'quoted', 'paid_pending_confirmation', 'confirmed'], true);
+        $label = Text::_('COM_KAARBOOKING_' . ($item['attention_code'] ? 'NEXT_ATTENTION' : (self::NEXT[$status] ?? 'VIEW_BOOKING')));
+
+        return '<a class="btn btn-sm ' . ($urgent ? 'btn-primary' : 'btn-secondary') . '" href="' . Route::_('index.php?option=com_kaarbooking&view=booking&id=' . (int) $item['id']) . '">'
+            . $label . '<span class="visually-hidden">, ' . Ui::text($item['customer_name']) . '</span></a>';
     }
 }

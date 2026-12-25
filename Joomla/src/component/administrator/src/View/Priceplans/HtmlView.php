@@ -6,7 +6,9 @@ namespace KaarBooking\Component\KaarBooking\Administrator\View\Priceplans;
 
 defined('_JEXEC') or die;
 
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Pricing\Money;
 use KaarBooking\Component\KaarBooking\Administrator\View\Entity\RecordListView;
+use KaarBooking\Component\KaarBooking\Administrator\View\Ui;
 
 final class HtmlView extends RecordListView
 {
@@ -18,13 +20,18 @@ final class HtmlView extends RecordListView
         'base_fare' => 'COM_KAARBOOKING_PRICE_BASEFARE',
         'per_km' => 'COM_KAARBOOKING_PRICE_PERKM',
         'min_km_per_day' => 'COM_KAARBOOKING_PRICE_MINKMPERDAY',
-        'driver_allowance' => 'COM_KAARBOOKING_PRICE_DRIVERALLOWANCE',
-        'tax_percent' => 'COM_KAARBOOKING_PRICE_TAXPERCENT',
         'state' => 'COM_KAARBOOKING_IN_USE',
     ];
 
-    protected function query(): string
+    public function cell(string $column, array $item): string
     {
-        return 'SELECT p.*, t.title AS type_title FROM #__kaar_price_plans p LEFT JOIN #__kaar_vehicle_types t ON t.id = p.vehicle_type_id ORDER BY t.title, p.title';
+        return match ($column) {
+            'title' => $this->editLink($item, (string) $item[$column]),
+            'service_type' => Ui::text(Ui::label('SERVICE_', $item[$column] ?: 'ANY')),
+            'base_fare', 'per_km' => Ui::text(Money::format(Money::toMinor((string) $item[$column]))),
+            'min_km_per_day' => Ui::text((float) $item[$column]),
+            'state' => Ui::badge(Ui::label('', (int) $item[$column] === 1 ? 'YES' : 'NO'), (int) $item[$column] === 1 ? 'good' : ''),
+            default => parent::cell($column, $item),
+        };
     }
 }

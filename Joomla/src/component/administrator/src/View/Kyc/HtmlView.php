@@ -1,28 +1,157 @@
 <?php
+
+declare(strict_types=1);
+
 namespace KaarBooking\Component\KaarBooking\Administrator\View\Kyc;
+
 defined('_JEXEC') or die;
-use Joomla\CMS\Factory; use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
-final class HtmlView extends BaseHtmlView
+
+use Joomla\CMS\Factory;
+use Joomla\CMS\Language\Text;
+use Joomla\CMS\Router\Route;
+use Joomla\CMS\Toolbar\ToolbarHelper;
+use KaarBooking\Component\KaarBooking\Administrator\View\Entity\RecordListView;
+use KaarBooking\Component\KaarBooking\Administrator\View\Ui;
+
+/**
+ * Papers of drivers and vehicles, and identity checks of customers.
+ * Layouts: the list, review (one paper and its decision), upload and types.
+ */
+final class HtmlView extends RecordListView
 {
-    public array $items=[];
-    public array $subjects=['customer'=>[],'driver'=>[],'vehicle'=>[]];
-    public array $documentTypes=[];
-    public array $complianceRows=[];
-    public function display($tpl=null):void
+    private const TABLES = [
+        'customer' => 'SELECT id, display_name AS label FROM #__kaar_customers ORDER BY display_name',
+        'driver' => 'SELECT id, display_name AS label FROM #__kaar_drivers ORDER BY display_name',
+        'vehicle' => 'SELECT id, registration_number AS label FROM #__kaar_vehicles ORDER BY registration_number',
+    ];
+
+    public array $columns = [
+        'type_title' => 'COM_KAARBOOKING_PAPER',
+        'owner' => 'COM_KAARBOOKING_PAPER_OWNER',
+        'expiry_date' => 'COM_KAARBOOKING_EXPIRES',
+        'created' => 'COM_KAARBOOKING_ADDED',
+        'status' => 'JSTATUS',
+        'next' => 'COM_KAARBOOKING_NEXT_ACTION',
+    ];
+    public string $subject = '';
+    /** @var array<string, mixed> */
+    public array $paper = [];
+    /** @var list<array<string, mixed>> */
+    public array $reviews = [];
+    /** @var list<array<string, mixed>> */
+    public array $owners = [];
+    /** @var list<array<string, mixed>> */
+    public array $types = [];
+    public bool $canPreview = false;
+    public int $ownerId = 0;
+    public string $type = '';
+
+    public function address(): string
     {
-        $user=Factory::getApplication()->getIdentity();if(!$user->authorise('kaarbooking.kyc.verify','com_kaarbooking'))throw new \RuntimeException('Not authorised',403);
-        $db=Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);
-        $this->items=$db->setQuery($db->getQuery(true)->select('*')->from($db->quoteName('#__kaar_documents'))->order('created DESC'))->loadAssocList()?:[];
-        $this->subjects['customer']=$db->setQuery($db->getQuery(true)->select(['id','display_name AS label'])->from($db->quoteName('#__kaar_customers'))->order('display_name'))->loadAssocList()?:[];
-        $this->subjects['driver']=$db->setQuery($db->getQuery(true)->select(['id','display_name AS label','licence_number_masked AS reference','compliance_status'])->from($db->quoteName('#__kaar_drivers'))->order('display_name'))->loadAssocList()?:[];
-        $this->subjects['vehicle']=$db->setQuery($db->getQuery(true)->select(['id','registration_number AS label','registration_number AS reference','compliance_status'])->from($db->quoteName('#__kaar_vehicles'))->order('registration_number'))->loadAssocList()?:[];
-        $this->documentTypes=$db->setQuery($db->getQuery(true)->select('*')->from($db->quoteName('#__kaar_document_types'))->where('state=1')->order('subject_type, ordering, title'))->loadAssocList()?:[];
-        $labels=[];foreach($this->subjects as $type=>$rows)foreach($rows as $row)$labels[$type.':'.$row['id']]=$row['label'];
-        foreach($this->items as &$item)$item['subject_label']=$labels[$item['subject_type'].':'.$item['subject_id']]??('#'.$item['subject_id']);unset($item);
-        $required=[];$typeTitles=[];foreach($this->documentTypes as $type){$typeTitles[$type['subject_type'].':'.$type['code']]=$type['title'];if((int)$type['required_for_compliance']===1)$required[$type['subject_type']][$type['code']]=$type['title'];}
-        $latest=[];foreach($this->items as $item){$key=$item['subject_type'].':'.$item['subject_id'].':'.$item['document_type'];if(!isset($latest[$key]))$latest[$key]=$item;}
-        $today=Factory::getDate()->format('Y-m-d');
-        foreach(['driver','vehicle'] as $subjectType){foreach($this->subjects[$subjectType] as $subject){$valid=0;$missing=[];foreach($required[$subjectType]??[] as $code=>$title){$document=$latest[$subjectType.':'.$subject['id'].':'.$code]??null;if($document&&$document['status']==='verified'&&($document['expiry_date']===null||$document['expiry_date']===''||$document['expiry_date']>=$today)){$valid++;}else{$missing[]=$title;}}$this->complianceRows[]=['subject_type'=>$subjectType,'subject_id'=>(int)$subject['id'],'label'=>$subject['label'],'reference'=>$subject['reference']??'','status'=>$subject['compliance_status']??'pending','verified'=>$valid,'required'=>count($required[$subjectType]??[]),'missing'=>$missing];}}
-        parent::display($tpl);
+        return 'view=kyc' . ($this->subject === 'customer' ? '&subject=customer' : '');
+    }
+
+    public function cell(string $column, array $item): string
+    {
+        $review = 'view=kyc&layout=review&id=' . (int) $item['id'];
+        $waiting = in_array($item['status'], ['uploaded', 'under_review', 'needs_review'], true);
+
+        return match ($column) {
+            'type_title' => Ui::link($review, (string) ($item[$column] ?? Ui::label('', $item['document_type']))),
+            'owner' => Ui::text($item[$column] ?? '–') . ($item['subject_type'] !== 'customer' ? '<small>' . Ui::text(Ui::label('OWNER_', $item['subject_type'])) . '</small>' : ''),
+            'expiry_date' => Ui::text($item[$column] ?? '–'),
+            'created' => Ui::text(Factory::getApplication()->bootComponent('com_kaarbooking')->services()->time()->display((string) $item[$column], 'j M Y')),
+            'status' => self::status((string) $item[$column]),
+            'next' => '<a class="btn btn-sm ' . ($waiting ? 'btn-primary' : 'btn-secondary') . '" href="' . Route::_('index.php?option=com_kaarbooking&' . $review) . '">'
+                . Text::_($waiting ? 'COM_KAARBOOKING_CHECK_PAPER' : 'COM_KAARBOOKING_VIEW') . '<span class="visually-hidden">, ' . Ui::text(($item['type_title'] ?? $item['document_type']) . ', ' . $item['owner']) . '</span></a>',
+            default => parent::cell($column, $item),
+        };
+    }
+
+    public static function status(string $status): string
+    {
+        return Ui::badge(Ui::label('DOCUMENT_STATUS_', $status), match ($status) {
+            'verified' => 'good',
+            'expiring', 'uploaded', 'under_review', 'needs_review' => 'warning',
+            'expired', 'rejected' => 'bad',
+            default => '',
+        });
+    }
+
+    protected function allowed(): bool
+    {
+        return $this->user->authorise('kaarbooking.kyc.verify', 'com_kaarbooking');
+    }
+
+    protected function title(): string
+    {
+        return match ($this->getLayout()) {
+            'review' => $this->paper['type_title'] ?? Ui::label('', (string) $this->paper['document_type']),
+            'upload' => Text::_('COM_KAARBOOKING_ADD_PAPER'),
+            'types' => Text::_('COM_KAARBOOKING_PAPER_TYPES'),
+            default => Text::_($this->subject === 'customer' ? 'COM_KAARBOOKING_TAB_IDENTITY' : 'COM_KAARBOOKING_KYC'),
+        };
+    }
+
+    protected function prepare(): void
+    {
+        $input = Factory::getApplication()->getInput();
+        $db = Factory::getApplication()->bootComponent('com_kaarbooking')->services()->db();
+        $this->subject = $input->getCmd('subject', '');
+
+        switch ($this->getLayout()) {
+            case 'review':
+                $id = $input->getInt('id', 0);
+                $this->paper = $db->setQuery(
+                    'SELECT a.*, dt.title AS type_title, COALESCE(c.display_name, d.display_name, v.registration_number) AS owner FROM #__kaar_documents AS a'
+                    . " LEFT JOIN #__kaar_customers AS c ON a.subject_type = 'customer' AND c.id = a.subject_id"
+                    . " LEFT JOIN #__kaar_drivers AS d ON a.subject_type = 'driver' AND d.id = a.subject_id"
+                    . " LEFT JOIN #__kaar_vehicles AS v ON a.subject_type = 'vehicle' AND v.id = a.subject_id"
+                    . ' LEFT JOIN #__kaar_document_types AS dt ON dt.subject_type = a.subject_type AND dt.code = a.document_type WHERE a.deleted_at IS NULL AND a.id = ' . $id
+                )->loadAssoc() ?: throw new \RuntimeException(Text::_('COM_KAARBOOKING_RECORD_NOT_FOUND'), 404);
+                $this->reviews = $db->setQuery('SELECT r.decision, r.reason, r.created, u.name AS reviewer FROM #__kaar_document_reviews AS r LEFT JOIN #__users AS u ON u.id = r.reviewer_id WHERE r.document_id = ' . $id . ' ORDER BY r.id DESC')->loadAssocList() ?: [];
+                $this->canPreview = !empty($this->paper['file_key']) && $this->user->authorise('kaarbooking.kyc.preview', 'com_kaarbooking');
+                $this->subject = (string) $this->paper['subject_type'];
+
+                break;
+            case 'upload':
+                $this->subject = isset(self::TABLES[$this->subject]) ? $this->subject : 'vehicle';
+                $this->owners = $db->setQuery(self::TABLES[$this->subject])->loadAssocList() ?: [];
+                $this->types = $db->setQuery('SELECT code, title, expiry_required FROM #__kaar_document_types WHERE state = 1 AND subject_type = ' . $db->quote($this->subject) . ' ORDER BY ordering, title')->loadAssocList() ?: [];
+                $this->ownerId = $input->getInt('subject_id', 0);
+                $this->type = $input->getCmd('document_type', '');
+
+                break;
+            case 'types':
+                $this->types = $db->setQuery('SELECT * FROM #__kaar_document_types ORDER BY subject_type, ordering, title')->loadAssocList() ?: [];
+
+                break;
+        }
+
+        $this->tab = $this->subject === 'customer' ? 'identity' : 'kyc';
+    }
+
+    protected function toolbar(): void
+    {
+        if ($this->getLayout() !== 'default') {
+            ToolbarHelper::back($this->subject === 'customer' ? 'COM_KAARBOOKING_TAB_IDENTITY' : 'COM_KAARBOOKING_KYC', 'index.php?option=com_kaarbooking&' . $this->address());
+
+            return;
+        }
+
+        $toolbar = $this->getDocument()->getToolbar();
+
+        if ($this->user->authorise('kaarbooking.document.submit', 'com_kaarbooking') || $this->user->authorise('core.manage', 'com_kaarbooking')) {
+            $toolbar->linkButton('new', 'COM_KAARBOOKING_ADD_PAPER')->icon('icon-new')->buttonClass('btn btn-success')
+                ->url(Route::_('index.php?option=com_kaarbooking&view=kyc&layout=upload&subject=' . ($this->subject === 'customer' ? 'customer' : 'vehicle')));
+        }
+
+        if ($this->user->authorise('kaarbooking.compliance.run', 'com_kaarbooking') || $this->user->authorise('core.admin', 'com_kaarbooking')) {
+            ToolbarHelper::custom('compliance.recalculate', 'refresh', '', 'COM_KAARBOOKING_RECALCULATE_COMPLIANCE', false);
+        }
+
+        if ($this->user->authorise('kaarbooking.document.manage_types', 'com_kaarbooking') || $this->user->authorise('core.admin', 'com_kaarbooking')) {
+            $toolbar->linkButton('types', 'COM_KAARBOOKING_PAPER_TYPES')->icon('icon-list')->url(Route::_('index.php?option=com_kaarbooking&view=kyc&layout=types'));
+        }
     }
 }

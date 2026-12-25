@@ -1,6 +1,60 @@
-<?php defined('_JEXEC') or die;use Joomla\CMS\HTML\HTMLHelper;use Joomla\CMS\Router\Route; ?>
-<?php echo \Joomla\CMS\Layout\LayoutHelper::render('workspace',['active'=>'onboarding','title'=>'Onboarding workflow','subtitle'=>'Move drivers and vehicles through one controlled readiness process.'],JPATH_COMPONENT_ADMINISTRATOR.'/layouts'); ?>
-<div class="container-fluid kaar-booking"><h1>Driver &amp; Vehicle Onboarding Workflow</h1><div class="alert alert-info"><strong>Required order:</strong> organisation and Joomla account → driver profile and DL → driver document review → vehicle profile → vehicle document review → physical inspection → assignment → eligible for work.</div>
-<div class="card mb-4"><div class="card-body"><h2 class="h4">Activate driver–vehicle assignment</h2><p>The server refuses assignment until both parties are compliant and the latest vehicle inspection is passed and current.</p><form action="<?php echo Route::_('index.php?option=com_kaarbooking&task=onboarding.assign'); ?>" method="post" class="row g-3"><div class="col-md-4"><label class="form-label">Driver</label><select class="form-select" name="driver_id" required><option value="">Choose driver</option><?php foreach($this->drivers as $driver): ?><option value="<?php echo (int)$driver['id']; ?>"><?php echo htmlspecialchars($driver['display_name'].' — '.$driver['compliance_status'],ENT_QUOTES,'UTF-8'); ?></option><?php endforeach; ?></select></div><div class="col-md-4"><label class="form-label">Vehicle</label><select class="form-select" name="vehicle_id" required><option value="">Choose vehicle</option><?php foreach($this->vehicles as $vehicle): ?><option value="<?php echo (int)$vehicle['id']; ?>"><?php echo htmlspecialchars($vehicle['registration_number'].' — '.$vehicle['compliance_status'],ENT_QUOTES,'UTF-8'); ?></option><?php endforeach; ?></select></div><div class="col-md-3"><label class="form-label">Notes</label><input class="form-control" name="notes" maxlength="1000"></div><div class="col-md-1 align-self-end"><button class="btn btn-primary">Assign</button></div><?php echo HTMLHelper::_('form.token'); ?></form></div></div>
-<div class="table-responsive"><table class="table table-striped align-middle"><thead><tr><th>Driver</th><th>Account</th><th>DL/profile</th><th>Driver docs</th><th>Vehicle</th><th>Vehicle docs</th><th>Inspection</th><th>Outcome / next action</th></tr></thead><tbody><?php foreach($this->rows as $row): ?><tr><td><?php echo htmlspecialchars($row['driver']['display_name'],ENT_QUOTES,'UTF-8'); ?></td><?php foreach(['account','driver_profile','driver_documents'] as $stage): ?><td><span class="badge bg-<?php echo $row['stages'][$stage]?'success':'secondary'; ?>"><?php echo $row['stages'][$stage]?'Complete':'Pending'; ?></span></td><?php endforeach; ?><td><?php echo htmlspecialchars($row['vehicle']['registration_number']??'Not assigned',ENT_QUOTES,'UTF-8'); ?></td><td><span class="badge bg-<?php echo $row['stages']['vehicle_documents']?'success':'secondary'; ?>"><?php echo $row['stages']['vehicle_documents']?'Complete':'Pending'; ?></span></td><td><span class="badge bg-<?php echo $row['stages']['vehicle_inspection']?'success':'secondary'; ?>"><?php echo $row['stages']['vehicle_inspection']?'Passed':'Pending'; ?></span></td><td><?php if($row['ready']): ?><span class="badge bg-success">Eligible for work</span><?php else: ?><strong>Next:</strong> <?php echo htmlspecialchars($row['blockers'][0]??'Review',ENT_QUOTES,'UTF-8'); ?><details><summary>All blockers</summary><?php echo htmlspecialchars(implode('; ',$row['blockers']),ENT_QUOTES,'UTF-8'); ?></details><?php endif; ?></td></tr><?php endforeach; ?><?php if(!$this->rows): ?><tr><td colspan="8">Add a driver to begin onboarding.</td></tr><?php endif; ?></tbody></table></div>
-<div class="d-flex flex-wrap gap-2"><a class="btn btn-outline-primary" href="<?php echo Route::_('index.php?option=com_kaarbooking&view=companies'); ?>">1. Organisations</a><a class="btn btn-outline-primary" href="<?php echo Route::_('index.php?option=com_kaarbooking&view=drivers'); ?>">2. Drivers &amp; accounts</a><a class="btn btn-outline-primary" href="<?php echo Route::_('index.php?option=com_kaarbooking&view=kyc'); ?>">3–5. Document checks</a><a class="btn btn-outline-primary" href="<?php echo Route::_('index.php?option=com_kaarbooking&view=vehicles'); ?>">4. Vehicles</a><a class="btn btn-outline-primary" href="<?php echo Route::_('index.php?option=com_kaarbooking&view=inspections'); ?>">6. Physical inspection</a></div></div>
+<?php
+
+declare(strict_types=1);
+
+defined('_JEXEC') or die;
+
+use Joomla\CMS\HTML\HTMLHelper;
+use Joomla\CMS\Language\Text;
+use Joomla\CMS\Layout\LayoutHelper;
+use Joomla\CMS\Router\Route;
+use KaarBooking\Component\KaarBooking\Administrator\View\Ui;
+
+/** @var KaarBooking\Component\KaarBooking\Administrator\View\Onboarding\HtmlView $this */
+?>
+<div class="kaar-booking">
+    <?php echo LayoutHelper::render('workspace', ['active' => 'onboarding'], JPATH_COMPONENT_ADMINISTRATOR . '/layouts'); ?>
+    <?php if (!$this->rows) : ?>
+        <p class="kaar-empty"><?php echo Text::_('COM_KAARBOOKING_EMPTY_READINESS'); ?></p>
+    <?php else : ?>
+        <p><?php echo Text::sprintf('COM_KAARBOOKING_READY_COUNT', $this->ready, count($this->rows)); ?></p>
+        <div class="kaar-list"><table class="table">
+            <caption class="visually-hidden"><?php echo Text::_('COM_KAARBOOKING_TAB_READINESS'); ?></caption>
+            <thead><tr><th scope="col"><?php echo Text::_('COM_KAARBOOKING_VEHICLE_OR_DRIVER'); ?></th><th scope="col"><?php echo Text::_('JSTATUS'); ?></th><th scope="col"><?php echo Text::_('COM_KAARBOOKING_TO_DO'); ?></th></tr></thead>
+            <tbody>
+            <?php foreach ($this->rows as $row) : ?>
+                <tr>
+                    <th scope="row"><?php echo $this->escape($row['label']); ?><small><?php echo Text::_('COM_KAARBOOKING_OWNER_' . strtoupper($row['type'])); ?></small></th>
+                    <td data-label="<?php echo Text::_('JSTATUS'); ?>"><?php echo Ui::badge(Text::_($row['ready'] ? 'COM_KAARBOOKING_READY' : 'COM_KAARBOOKING_NOT_READY'), $row['ready'] ? 'good' : 'bad'); ?></td>
+                    <td data-label="<?php echo Text::_('COM_KAARBOOKING_TO_DO'); ?>">
+                        <?php if ($row['problems']) : ?><ul class="kaar-todo">
+                            <?php foreach ($row['problems'] as $problem) :
+                                $text = trim(Ui::label('TODO_', $problem['code']) . ' ' . $problem['title']);
+                                $url = $this->fixUrl($row, $problem); ?>
+                                <li><?php if ($url !== '') : ?><a href="<?php echo Route::_('index.php?option=com_kaarbooking&' . $url); ?>"><?php echo $this->escape($text); ?><span class="visually-hidden">, <?php echo $this->escape($row['label']); ?></span></a><?php else : ?><?php echo $this->escape($text); ?><?php endif; ?></li>
+                            <?php endforeach; ?>
+                        </ul><?php else : ?>–<?php endif; ?>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table></div>
+    <?php endif; ?>
+    <?php if ($this->pairs) : ?>
+        <form action="<?php echo Route::_('index.php?option=com_kaarbooking&task=onboarding.assign'); ?>" method="post" class="kaar-form mt-4">
+            <h2><?php echo Text::_('COM_KAARBOOKING_PAIRS'); ?></h2>
+            <p><?php echo Text::_('COM_KAARBOOKING_PAIRS_DESC'); ?></p>
+            <?php if ($this->pairList) : ?><ul><?php foreach ($this->pairList as $pair) : ?><li><?php echo $this->escape($pair['display_name'] . ', ' . $pair['registration_number']); ?></li><?php endforeach; ?></ul><?php endif; ?>
+            <div class="kaar-desk__fields">
+                <?php foreach (['driver', 'vehicle'] as $type) : ?>
+                    <div><label class="form-label" for="kaar-<?php echo $type; ?>"><?php echo Text::_('COM_KAARBOOKING_OWNER_' . strtoupper($type)); ?></label>
+                        <select class="form-select" id="kaar-<?php echo $type; ?>" name="<?php echo $type; ?>_id" required><option value=""><?php echo Text::_('COM_KAARBOOKING_SELECT_OPTION'); ?></option>
+                            <?php foreach ($this->rows as $row) : ?><?php if ($row['type'] === $type && $row['ready']) : ?><option value="<?php echo $row['id']; ?>"><?php echo $this->escape($row['label']); ?></option><?php endif; ?><?php endforeach; ?>
+                        </select></div>
+                <?php endforeach; ?>
+            </div>
+            <button class="btn btn-primary mt-3"><?php echo Text::_('COM_KAARBOOKING_SAVE_PAIR'); ?></button>
+            <?php echo HTMLHelper::_('form.token'); ?>
+        </form>
+    <?php endif; ?>
+</div>

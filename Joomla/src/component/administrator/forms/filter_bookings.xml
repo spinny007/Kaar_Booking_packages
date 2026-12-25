@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<form>
+    <fields name="filter">
+        <field name="search" type="text" inputmode="search" label="COM_KAARBOOKING_SEARCH_BOOKINGS" hint="COM_KAARBOOKING_SEARCH_BOOKINGS" />
+        <field name="status" type="list" label="COM_KAARBOOKING_FILTER_ALL_STATUSES" class="js-select-submit-on-change">
+            <option value="">COM_KAARBOOKING_FILTER_ALL_STATUSES</option>
+            <option value="pending_admin_review">COM_KAARBOOKING_STATUS_PENDING_ADMIN_REVIEW</option>
+            <option value="quoted">COM_KAARBOOKING_STATUS_QUOTED</option>
+            <option value="pending_payment">COM_KAARBOOKING_STATUS_PENDING_PAYMENT</option>
+            <option value="paid_pending_confirmation">COM_KAARBOOKING_STATUS_PAID_PENDING_CONFIRMATION</option>
+            <option value="confirmed">COM_KAARBOOKING_STATUS_CONFIRMED</option>
+            <option value="allocated">COM_KAARBOOKING_STATUS_ALLOCATED</option>
+            <option value="in_progress">COM_KAARBOOKING_STATUS_IN_PROGRESS</option>
+            <option value="completed">COM_KAARBOOKING_STATUS_COMPLETED</option>
+            <option value="rejected">COM_KAARBOOKING_STATUS_REJECTED</option>
+            <option value="cancelled">COM_KAARBOOKING_STATUS_CANCELLED</option>
+            <option value="no_show">COM_KAARBOOKING_STATUS_NO_SHOW</option>
+        </field>
+        <field name="payment" type="list" label="COM_KAARBOOKING_FILTER_ALL_PAYMENTS" class="js-select-submit-on-change">
+            <option value="">COM_KAARBOOKING_FILTER_ALL_PAYMENTS</option>
+            <option value="unpaid">COM_KAARBOOKING_PAYMENT_UNPAID</option>
+            <option value="pending">COM_KAARBOOKING_PAYMENT_PENDING</option>
+            <option value="paid">COM_KAARBOOKING_PAYMENT_PAID</option>
+            <option value="failed">COM_KAARBOOKING_PAYMENT_FAILED</option>
+            <option value="refunded">COM_KAARBOOKING_PAYMENT_REFUNDED</option>
+        </field>
+        <field name="source" type="list" label="COM_KAARBOOKING_FILTER_ALL_SOURCES" class="js-select-submit-on-change">
+            <option value="">COM_KAARBOOKING_FILTER_ALL_SOURCES</option>
+            <option value="website">COM_KAARBOOKING_SOURCE_WEBSITE</option>
+            <option value="phone">COM_KAARBOOKING_SOURCE_PHONE</option>
+            <option value="flutter_customer">COM_KAARBOOKING_SOURCE_MOBILE_APP</option>
+        </field>
+        <field name="service" type="list" label="COM_KAARBOOKING_FILTER_ALL_SERVICES" class="js-select-submit-on-change">
+            <option value="">COM_KAARBOOKING_FILTER_ALL_SERVICES</option>
+            <option value="outstation_one_way">COM_KAARBOOKING_SERVICE_OUTSTATION_ONE_WAY</option>
+            <option value="outstation_round_trip">COM_KAARBOOKING_SERVICE_OUTSTATION_ROUND_TRIP</option>
+            <option value="airport">COM_KAARBOOKING_SERVICE_AIRPORT</option>
+            <option value="hourly">COM_KAARBOOKING_SERVICE_HOURLY</option>
+            <option value="half_day">COM_KAARBOOKING_SERVICE_HALF_DAY</option>
+            <option value="full_day">COM_KAARBOOKING_SERVICE_FULL_DAY</option>
+            <option value="tour_package">COM_KAARBOOKING_SERVICE_TOUR_PACKAGE</option>
+            <option value="wedding_event">COM_KAARBOOKING_SERVICE_WEDDING_EVENT</option>
+        </field>
+        <field name="vehicle_type" type="sql" label="COM_KAARBOOKING_FILTER_ALL_VEHICLE_TYPES" key_field="id" value_field="title" query="SELECT id, title FROM #__kaar_vehicle_types ORDER BY ordering, title" class="js-select-submit-on-change">
+            <option value="">COM_KAARBOOKING_FILTER_ALL_VEHICLE_TYPES</option>
+        </field>
+        <field name="assignment" type="list" label="COM_KAARBOOKING_FILTER_ALL_ASSIGNMENTS" class="js-select-submit-on-change">
+            <option value="">COM_KAARBOOKING_FILTER_ALL_ASSIGNMENTS</option>
+            <option value="unassigned">COM_KAARBOOKING_UNASSIGNED</option>
+            <option value="assigned">COM_KAARBOOKING_ASSIGNED</option>
+        </field>
+        <field name="from" type="calendar" label="COM_KAARBOOKING_FILTER_FROM" hint="COM_KAARBOOKING_FILTER_FROM" format="%Y-%m-%d" filter="none" onchange="this.form.submit();" />
+        <field name="to" type="calendar" label="COM_KAARBOOKING_FILTER_TO" hint="COM_KAARBOOKING_FILTER_TO" format="%Y-%m-%d" filter="none" onchange="this.form.submit();" />
+    </fields>
+    <fields name="list">
+        <field name="limit" type="limitbox" label="JGLOBAL_LIST_LIMIT" default="20" class="js-select-submit-on-change" />
+    </fields>
+</form>

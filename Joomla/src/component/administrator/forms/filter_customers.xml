@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<form>
+    <fields name="filter">
+        <field name="search" type="text" inputmode="search" label="COM_KAARBOOKING_SEARCH_CUSTOMERS" hint="COM_KAARBOOKING_SEARCH_CUSTOMERS" />
+        <field name="approval" type="list" label="COM_KAARBOOKING_FILTER_ALL_APPROVALS" class="js-select-submit-on-change">
+            <option value="">COM_KAARBOOKING_FILTER_ALL_APPROVALS</option>
+            <option value="pending">COM_KAARBOOKING_APPROVAL_PENDING</option>
+            <option value="approved">COM_KAARBOOKING_APPROVAL_APPROVED</option>
+            <option value="rejected">COM_KAARBOOKING_APPROVAL_REJECTED</option>
+            <option value="suspended">COM_KAARBOOKING_APPROVAL_SUSPENDED</option>
+        </field>
+        <field name="kyc" type="list" label="COM_KAARBOOKING_FILTER_ALL_IDENTITY" class="js-select-submit-on-change">
+            <option value="">COM_KAARBOOKING_FILTER_ALL_IDENTITY</option>
+            <option value="not_started">COM_KAARBOOKING_IDENTITY_NOT_STARTED</option>
+            <option value="email_verified">COM_KAARBOOKING_IDENTITY_EMAIL_VERIFIED</option>
+            <option value="under_review">COM_KAARBOOKING_IDENTITY_UNDER_REVIEW</option>
+            <option value="verified">COM_KAARBOOKING_IDENTITY_VERIFIED</option>
+            <option value="non_compliant">COM_KAARBOOKING_IDENTITY_NON_COMPLIANT</option>
+            <option value="rejected">COM_KAARBOOKING_IDENTITY_REJECTED</option>
+        </field>
+    </fields>
+    <fields name="list">
+        <field name="limit" type="limitbox" label="JGLOBAL_LIST_LIMIT" default="20" class="js-select-submit-on-change" />
+    </fields>
+</form>

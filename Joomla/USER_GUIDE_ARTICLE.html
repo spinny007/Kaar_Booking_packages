@@ -1,123 +1,111 @@
 <article class="kaar-booking-guide">
-  <h2>Kaar Booking operator guide</h2>
-  <p>This guide explains how to take a new Kaar Booking installation from an empty dashboard to a working scheduled vehicle and tour-booking operation. Joomla is the system of record. A successful payment never confirms a scheduled booking: an authorised administrator must review, confirm, and allocate it.</p>
-
-  <h3>1. Start an empty installation</h3>
-  <p>Zero dashboard values mean that the database has no matching operational records; they do not indicate a display fault. A Super User can use <strong>Start with fictional demo data</strong> on the Kaar Booking dashboard. Accept the acknowledgement and select <strong>Install demo data</strong>. This adds clearly labelled sample organisations, vehicle types, vehicles, a driver, compliance records, an inspection, a package, departures, and bookings.</p>
-  <p>The demo installer works only while the organisation, driver, vehicle, customer, package, and booking tables are empty. It creates no real identity file, customer account, payment transaction, API token, or production credential. Demo names begin with <code>DEMO</code> and sample email addresses use <code>example.invalid</code>. Remove or replace every demo record before launch.</p>
-  <p>The demo driver intentionally remains incomplete. Open <strong>Onboarding</strong> to see the missing account and document gates that must be completed before a real assignment.</p>
-
-  <h3>2. Configure Kaar Booking</h3>
+  <h2>Kaar Booking 0.11 user guide</h2>
+  <p>This guide takes you from an empty installation to a completed trip. Open Kaar Booking from <strong>Components → Kaar Booking</strong>.</p>
+  <p>A payment never confirms a booking. Someone in the office always confirms it and assigns the vehicle.</p>
+  <h3>1. Set it up once</h3>
+  <h4>Options</h4>
+  <p>Open <strong>Bookings → Options</strong>.</p>
+  <table><thead><tr><th scope="col">Section</th><th scope="col">What to set</th></tr></thead><tbody>
+    <tr><td>Booking</td><td>Currency, business time zone, office email, how long a quote is valid, tax, terms page, with driver or self-drive</td></tr>
+    <tr><td>Payments</td><td>Razorpay mode and public key, or your UPI ID, QR image and instructions</td></tr>
+    <tr><td>Privacy</td><td>Folder for private papers, outside the public website folder</td></tr>
+    <tr><td>API</td><td>Switch on only what the mobile app uses</td></tr>
+    <tr><td>Maps</td><td>Google Maps key, only needed for live rides</td></tr>
+    </tbody></table>
+  <p>Razorpay secrets do not belong in Options. Your developer sets <code>KAAR_RAZORPAY_KEY_SECRET</code> and <code>KAAR_RAZORPAY_WEBHOOK_SECRET</code> on the server. Use Razorpay test mode until one test payment has gone through.</p>
+  <h4>Permissions</h4>
+  <p>Open <strong>Options → Permissions</strong> and give each group only what it needs. People see only the tabs they may use.</p>
+  <table><thead><tr><th scope="col">Group</th><th scope="col">Main permissions</th></tr></thead><tbody>
+    <tr><td>Booking desk</td><td>Confirm bookings, allocate vehicles and drivers</td></tr>
+    <tr><td>Fleet manager</td><td>Vehicles, drivers, inspections, run the check of all papers</td></tr>
+    <tr><td>Papers officer</td><td>Preview and verify papers</td></tr>
+    <tr><td>Customer manager</td><td>Approve or suspend customers</td></tr>
+    </tbody></table>
+  <h4>Plugins and tasks</h4>
   <ol>
-    <li>Open <strong>Components → Kaar Booking → Options</strong>.</li>
-    <li>Under <strong>Booking</strong>, set currency, advance-booking window, time zone, office email, quote validity, tax, terms URL, and allowed driver modes.</li>
-    <li>Under <strong>Payments</strong>, select Razorpay or manual QR/UPI. Use Razorpay test mode until signed webhooks and refunds have been tested.</li>
-    <li>Under <strong>Maps</strong>, add a restricted Google Maps browser key and set the stale-location threshold.</li>
-    <li>Under <strong>Privacy</strong>, configure private document storage, KYC preview duration, and the verified-original deletion policy.</li>
-    <li>Under <strong>API</strong>, enable only the capabilities in use and set OTP, access-token, refresh-token, device, rate-limit, location-sync, and retention values.</li>
+    <li>In <strong>System → Plugins</strong>, check that <strong>Web Services - Kaar Booking</strong> and <strong>Task - Kaar Booking</strong> are enabled. <strong>API Authentication - Kaar Booking</strong> is retired and must stay disabled.</li>
+    <li>In <strong>System → Scheduled Tasks</strong>, add <strong>Kaar Booking messages</strong> (every five minutes) and <strong>Kaar Booking compliance expiry</strong> (once a day).</li>
   </ol>
-  <p>Keep Razorpay secrets outside component parameters in protected server configuration. Never place secrets in an article, the Flutter app, source control, or a screenshot.</p>
-
-  <h3>3. Assign permissions</h3>
-  <p>Open <strong>System → Global Configuration → Kaar Booking → Permissions</strong>. Give each group only the permissions needed for its work.</p>
-  <table>
-    <thead><tr><th>Team</th><th>Typical responsibility</th></tr></thead>
-    <tbody>
-      <tr><td>Fleet administrator</td><td>Organisations, drivers, vehicles, and assignments</td></tr>
-      <tr><td>Compliance officer or inspector</td><td>Document review, expiry decisions, and physical vehicle inspections</td></tr>
-      <tr><td>Booking operator</td><td>Phone enquiries, quotes, booking review, confirmation, and allocation</td></tr>
-      <tr><td>Finance operator</td><td>Payment reconciliation and authorised refunds</td></tr>
-      <tr><td>Dispatcher</td><td>Live jobs, online drivers, and operational exceptions</td></tr>
-      <tr><td>Marketing manager</td><td>Packages, banners, promotions, app content, and modules</td></tr>
-    </tbody>
-  </table>
-  <p>Keep KYC preview and verification permissions separate where staffing permits. Do not make every operator a Super User.</p>
-
-  <h3>4. Understand the workspaces</h3>
+  <h4>Try it with sample data</h4>
+  <p>On an empty site a Super User sees <strong>New here? Try it with sample data</strong> on the bookings desk. The records are named <code>DEMO</code>. Remove them before you take real bookings.</p>
+  <h3>2. Add prices and vehicle types</h3>
+  <p>Open <strong>Packages and prices</strong>.</p>
+  <ol>
+    <li><strong>Vehicle types:</strong> add each class, for example Innova, with its seats and bags. Customers choose from these.</li>
+    <li><strong>Price plans:</strong> add at least one per vehicle type: rate per km, minimum km per day, driver allowance and tax. The website shows an estimate from it and the quote form starts with it. Without a plan the website says "Price on request".</li>
+    <li><strong>Packages:</strong> add tours with a fixed price, per person or for the whole vehicle. Write one included item per line.</li>
+  </ol>
+  <h3>3. Add your fleet</h3>
+  <p>Open <strong>Fleet</strong>.</p>
+  <ol>
+    <li><strong>Companies:</strong> only needed if a vehicle or driver belongs to someone else.</li>
+    <li><strong>Vehicles:</strong> number plate, type, owner and condition.</li>
+    <li><strong>Drivers:</strong> name, phone, email, licence number and date of birth. The customer sees the driver's phone number. The driver gets trips by email.</li>
+    <li><strong>Papers:</strong> select <strong>Add paper</strong>, choose the vehicle or driver, and upload a PDF or photo with its expiry date. Then open it and decide: valid, ask for a new copy, or reject. Never write a full Aadhaar number anywhere. Only the last four characters are kept.</li>
+    <li><strong>Inspections:</strong> select <strong>Record inspection</strong>. A failed inspection blocks the vehicle until it passes.</li>
+    <li>In <strong>Drivers</strong>, tick the driver and select <strong>Activate</strong>. This works only when the driver's papers are valid.</li>
+  </ol>
+  <p><strong>Ready for trips</strong> lists what every vehicle and driver still needs. Select an item to go to the place to fix it.</p>
+  <p><strong>Papers → Types of paper</strong> sets which papers are needed. Requirements differ by place, so check them with your authority. After a change select <strong>Check all papers now</strong>.</p>
+  <h3>4. Take a booking</h3>
+  <p>Requests arrive from the website, the app or by phone. For a call, select <strong>Bookings → New phone booking</strong>.</p>
+  <p>The bookings desk has four tabs:</p>
+  <table><thead><tr><th scope="col">Tab</th><th scope="col">What is in it</th></tr></thead><tbody>
+    <tr><td>Needs you</td><td>New requests, paid bookings to confirm, and problems. Soonest departure first.</td></tr>
+    <tr><td>Waiting for customer</td><td>A price was sent and is not paid yet</td></tr>
+    <tr><td>Ready and running</td><td>Vehicle and driver assigned, or trip under way</td></tr>
+    <tr><td>All</td><td>Everything, including finished trips</td></tr>
+    </tbody></table>
+  <p>Search looks in all tabs. Open a booking and follow the next step:</p>
+  <ol>
+    <li><strong>Set price.</strong> Change the figures if needed and select <strong>Send quote</strong>. The customer gets an email with a payment link. If there is no email address, copy <strong>Customer payment link</strong> and send it yourself.</li>
+    <li><strong>Payment.</strong> Online payments are recorded for you. For UPI or bank, check that the money is in your account, enter its reference and select <strong>Record full payment</strong>. A screenshot is not proof.</li>
+    <li><strong>Confirm and assign.</strong> Choose a vehicle and driver. The ones you cannot use show why. The customer and driver get an email.</li>
+    <li><strong>Start trip</strong>, then <strong>Complete trip</strong>.</li>
+  </ol>
+  <p>To swap a vehicle or driver, open <strong>Change vehicle or driver</strong>. To stop a booking, open <strong>Cancel or reject</strong>.</p>
+  <h4>Warnings</h4>
+  <table><thead><tr><th scope="col">Warning</th><th scope="col">What to do</th></tr></thead><tbody>
+    <tr><td>Wants to cancel</td><td>The customer asks to cancel a paid booking. Cancel it, or agree something else and select <strong>Mark as resolved</strong>.</td></tr>
+    <tr><td>Refund due</td><td>Refund in Razorpay or your bank, then select <strong>Mark as resolved</strong> and note what you did.</td></tr>
+    <tr><td>Paid twice, paid after closing, payment does not match</td><td>Check the payment in Razorpay, refund if needed, then mark it as resolved.</td></tr>
+    <tr><td>Papers not valid</td><td>A paper of the vehicle or driver expires before the trip ends. Assign another one or renew the paper.</td></tr>
+    </tbody></table>
+  <p><strong>Messages</strong> on the booking shows which emails were sent. <strong>Send unsent messages</strong> tries again.</p>
+  <h3>5. Plan the week</h3>
+  <p><strong>Calendar</strong> shows seven days for each vehicle and driver. Trips without a vehicle are in the first row. A double booking is marked in words and in red. Select a trip to open it.</p>
+  <h3>6. Customers</h3>
+  <p>Open <strong>Customers</strong> and select a name to see their details, bookings and identity papers. Rejecting or suspending a customer needs a reason. <strong>Identity checks</strong> lists the papers waiting for you.</p>
+  <p>A paper opens for viewing only and every opening is recorded. There is no download button.</p>
+  <h3>7. What customers see</h3>
   <ul>
-    <li><strong>Bookings:</strong> phone, website, and app requests; payment and manual state actions.</li>
-    <li><strong>Customers:</strong> profile, geography, approval, and KYC filters.</li>
-    <li><strong>Onboarding:</strong> ordered driver and vehicle readiness workflow.</li>
-    <li><strong>Drivers:</strong> account link, licence, photograph, organisation, and availability.</li>
-    <li><strong>Vehicles:</strong> registration, ownership, class, image, condition, and compliance.</li>
-    <li><strong>Inspections:</strong> physical vehicle inspection and next-due date.</li>
-    <li><strong>Compliance:</strong> document types, submissions, expiry, and human review.</li>
-    <li><strong>Organisations:</strong> touring companies, agencies, unions, and independent operators.</li>
-    <li><strong>Packages:</strong> tour, per-seat, full-vehicle, wedding, and event products.</li>
-    <li><strong>Live operations:</strong> authenticated online drivers, active rides, and latest reported locations.</li>
+    <li><strong>Book a vehicle:</strong> trip, vehicle with estimated price, and contact details on one page.</li>
+    <li><strong>Packages:</strong> your published packages with a <strong>Book</strong> link.</li>
+    <li><strong>My bookings:</strong> for signed-in customers. They can pay, print a receipt and cancel. An unpaid booking is cancelled at once. For a paid one you get a request.</li>
+    <li><strong>The link in each email</strong> opens that booking without an account until 30 days after the trip.</li>
   </ul>
-
-  <h3>5. Complete driver and vehicle onboarding</h3>
-  <p>Use this order:</p>
-  <p><strong>Organisation → driver account and profile → driver documents → vehicle profile → vehicle documents → physical inspection → driver–vehicle assignment.</strong></p>
-
-  <h4>Organisation</h4>
-  <p>Add the company, travel agency, union, cooperative, or independent operator. Record its legal type, owner, registration number, address, contact details, and logo.</p>
-
-  <h4>Driver</h4>
-  <p>Create or select the Joomla account used for site/mobile login, then add the driver. Record the organisation, date of birth, driving licence number, and photograph. A driver younger than 18 cannot be onboarded. Full identifiers must not be copied into notes or logs.</p>
-
-  <h4>Driver documents</h4>
-  <p>Submit the configured documents, such as driving licence, address proof, approved identity proof, and police verification. An authorised manager previews the private file and records approve, reject, or resubmission. OCR is assistance only and cannot make a compliance decision.</p>
-
-  <h4>Vehicle</h4>
-  <p>Add registration, type, owner, make, model, year, condition, odometer, and image. Submit the required RC, permit, commercial insurance, fitness certificate, and PUC. Requirements vary by jurisdiction and must be configured and legally reviewed.</p>
-
-  <h4>Inspection and assignment</h4>
-  <p>An inspector records identity, roadworthiness, safety, cleanliness, odometer, result, notes, and the next-due date. Only a current passed inspection satisfies the gate. Onboarding refuses assignment when the driver account/licence, mandatory documents, vehicle status, vehicle documents, or inspection is incomplete.</p>
-
-  <h3>6. Add a tour package</h3>
-  <p>Open <strong>Packages</strong> and record the title, summary, duration, booking mode, vehicle type, capacity, base price, currency, itinerary, structured inclusions, and two to four suitable images. The package module may hide details, but it keeps <strong>Book</strong> visible whenever the package is bookable.</p>
-
-  <h3>7. Publish the website modules</h3>
-  <p>Kaar Booking provides <strong>Kaar Booking Form</strong> for future vehicle requests and <strong>Kaar Package Grid</strong> for packages.</p>
+  <p>To add these pages, create menu items of type <strong>Kaar Booking</strong>. The modules <strong>Kaar Booking Form</strong> and <strong>Kaar Package Grid</strong> can be placed in any module position. In Metro Page Builder, publish the module first, then add Metro's <strong>Joomla Module</strong> block and choose it by ID.</p>
+  <h3>8. Every day</h3>
   <ol>
-    <li>Open <strong>Content → Site Modules</strong> and publish the required module.</li>
-    <li>Select its position, menu assignment, alignment, and display options.</li>
-    <li>For Metro Page Builder 2.41.5, add Metro's built-in <strong>Joomla Module</strong> block and select the module by ID.</li>
-    <li>Verify the live frontend page. Metro's administrator editor may show a diagnostic instead of rendering the site module.</li>
+    <li>Work through <strong>Needs you</strong>.</li>
+    <li>Look at today and tomorrow in <strong>Calendar</strong>.</li>
+    <li>Open <strong>Ready for trips</strong> and renew papers that expire soon.</li>
   </ol>
-
-  <h3>8. Process scheduled bookings</h3>
-  <p>Customers can request a future vehicle or package from the website or Flutter app. An operator can record a telephone request in <strong>Bookings → Take booking by phone</strong>.</p>
-  <p>The normal lifecycle is:</p>
-  <p><code>pending admin review → quoted → pending payment → paid pending confirmation → confirmed → allocated → in progress → completed</code></p>
-  <p>Search results are indicative. Verify signed payment provider responses, amount, currency, order reference, availability, and compliance. Captured payment moves a scheduled booking to <strong>paid pending confirmation</strong>; only an authorised administrator can confirm and allocate it.</p>
-
-  <h3>9. Reconcile manual QR or UPI payments</h3>
-  <p>Enable manual payment in <strong>Options → Payments</strong>, then configure the payee, UPI ID, QR image, and instructions. A screenshot is not proof of payment. A finance-authorised operator must reconcile the reference against the actual payment account before updating payment state.</p>
-
-  <h3>10. Review customers and KYC</h3>
-  <p>Filter customers by name/email, country, state, city, KYC state, and approval state. The KYC sequence is:</p>
-  <p><code>not started → email OTP pending → email verified → proof uploaded → under review → verified</code></p>
-  <p>The package provides no administrator download route or button for customer KYC originals. Authorised review uses a short-lived, audited, inline, no-store preview. Where policy permits, a verified customer can request deletion of the original and active derivatives while the minimum allowed audit record remains.</p>
-
-  <h3>11. Use live operations</h3>
-  <p>The map shows data only after realtime API capability is enabled, the driver has an account, the driver signs in and goes online, the app sends authorised location updates, and a restricted map key is configured. The location interval controls how frequently an online driver app reports a pin; the stale threshold tells operators when the last report is no longer current.</p>
-
-  <h3>12. Check API and Flutter connectivity</h3>
-  <p>Test <code>GET /api/index.php/v1/kaar/system</code>. A healthy response reports an OK status, enabled capabilities, API version, and request ID. The Flutter app must store tokens in platform secure storage, request driver-only permissions only for driver workflows, and fetch current authorised data after a notification is opened.</p>
-
-  <h3>13. Daily checklist</h3>
-  <ol>
-    <li>Review bookings awaiting manual action and paid bookings awaiting confirmation.</li>
-    <li>Find confirmed bookings without a vehicle or driver.</li>
-    <li>Review missing, rejected, expired, and soon-expiring documents.</li>
-    <li>Review inspections due soon.</li>
-    <li>Check online drivers, stale locations, failed notifications, and payment/webhook exceptions.</li>
-    <li>Before dispatch, revalidate payment, availability, compliance, inspection, and allocation conflicts.</li>
-  </ol>
-
-  <h3>14. Common problems</h3>
-  <dl>
-    <dt><strong>The dashboard shows zeros</strong></dt><dd>Install the fictional demo dataset while the database is empty, or create the first organisation, driver, vehicle, documents, inspection, package, and booking.</dd>
-    <dt><strong>The API returns 404</strong></dt><dd>Enable <strong>Web Services - Kaar Booking</strong> and the master API option, then test the system endpoint first.</dd>
-    <dt><strong>A driver cannot be assigned</strong></dt><dd>Open Onboarding and resolve the first reported account, licence, document, vehicle, or inspection blocker.</dd>
-    <dt><strong>A vehicle is not eligible</strong></dt><dd>Check operational state, mandatory document expiry, inspection date, service mode, capacity, and overlapping allocation.</dd>
-    <dt><strong>The live map is empty</strong></dt><dd>Check driver login, online state, API option, mobile permission, sync requests, stale threshold, and map-key restrictions.</dd>
-    <dt><strong>A module is blank in Metro's editor</strong></dt><dd>Check the published frontend page; Metro 2.41.5 does not fully render site modules in the administrator editor.</dd>
-  </dl>
-
-  <h3>15. Before production</h3>
-  <p>Delete or replace all demo records. Complete jurisdiction-specific legal review, private storage and malware-scanning setup, HTTPS enforcement, key restrictions, notification-provider tests, backup restoration tests, forged/duplicate/reordered Razorpay webhook tests, concurrent allocation tests, and Joomla 6 compatibility verification. Verify Joomla 5 separately if it will be deployed.</p>
+  <h3>9. When something is wrong</h3>
+  <table><thead><tr><th scope="col">Problem</th><th scope="col">What to check</th></tr></thead><tbody>
+    <tr><td>A vehicle or driver cannot be assigned</td><td><strong>Fleet → Ready for trips</strong>, then the calendar for another trip at that time</td></tr>
+    <tr><td>The website shows "Price on request"</td><td>Add a price plan for that vehicle type</td></tr>
+    <tr><td>No emails arrive</td><td><strong>Messages</strong> on the booking, Joomla's mail settings and the scheduled task</td></tr>
+    <tr><td>A customer cannot see a booking in My bookings</td><td>It was made as a guest or by phone. Use the link from the email.</td></tr>
+    <tr><td>The API returns 404</td><td>The <strong>Web Services</strong> plugin and <strong>Enable mobile API</strong> in Options</td></tr>
+    <tr><td>Something was not saved</td><td><code>administrator/logs/com_kaarbooking.php</code></td></tr>
+    </tbody></table>
+  <h3>10. Before you go live</h3>
+  <ul>
+    <li>Remove the sample data.</li>
+    <li>Use HTTPS and keep backups that you have tried to restore.</li>
+    <li>Make one Razorpay test-mode payment, including its webhook.</li>
+    <li>Have your terms, refund rules and handling of identity papers checked for your location.</li>
+    <li>Live rides and the driver map are not ready for real use. Leave them switched off.</li>
+  </ul>
 </article>

@@ -2,13 +2,13 @@
 <extension type="package" method="upgrade">
     <name>Kaar Booking</name>
     <packagename>kaarbooking</packagename>
-    <version>0.10.0</version>
+    <version>0.11.0</version>
     <creationDate>2026-10</creationDate>
     <author>Kaar Booking</author>
     <copyright>(C) 2026 Kaar Booking</copyright>
     <license>GNU General Public License version 2 or later</license>
     <description><![CDATA[
-        <p><strong>Kaar Booking 0.10.0</strong></p>
+        <p><strong>Kaar Booking 0.11.0</strong></p>
         <p>Joomla 6 booking operations package for vehicles, drivers, tour packages, KYC, inspections, customer approvals, mobile API authentication, live trips and scheduled compliance checks. Compatible with Joomla 5.</p>
         <p>The package installs the administrator/site component, booking and package modules, API authentication, web-service route registration and scheduled task plugins together.</p>
     ]]></description>

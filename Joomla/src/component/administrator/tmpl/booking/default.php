@@ -91,7 +91,7 @@ $cancelStatuses = match ($status) {
 <div class="kaar-booking kaar-desk">
     <header class="kaar-desk__header">
         <h1><?php echo $e($b['origin_text']); ?><?php echo $b['destination_text'] !== '' ? ' ' . Text::_('COM_KAARBOOKING_ROUTE_TO') . ' ' . $e($b['destination_text']) : ''; ?></h1>
-        <p><?php echo $e($this->time->display((string) $b['departure_at'])); ?><?php if ($b['return_at']) : ?> – <?php echo $e($this->time->display((string) $b['return_at'])); ?><?php endif; ?> <small>(<?php echo $e($this->time->zoneName()); ?>)</small></p>
+        <p><?php echo $e($this->time->display((string) $b['departure_at'])); ?><?php if ($b['return_at']) : ?> – <?php echo $e($this->time->display((string) $b['return_at'])); ?><?php endif; ?> <small>(<?php echo $e($this->time->zoneName()); ?>)</small><br><small><?php echo $e($b['reference']); ?></small></p>
     </header>
 
     <?php if ($step >= 0) : ?>

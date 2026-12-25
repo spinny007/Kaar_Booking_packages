@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<form>
+    <fields name="filter">
+        <field name="search" type="text" inputmode="search" label="COM_KAARBOOKING_SEARCH_PRICEPLANS" hint="COM_KAARBOOKING_SEARCH_PRICEPLANS" />
+        <field name="type" type="sql" label="COM_KAARBOOKING_FILTER_ALL_VEHICLE_TYPES" key_field="id" value_field="title" query="SELECT id, title FROM #__kaar_vehicle_types ORDER BY ordering, title" class="js-select-submit-on-change">
+            <option value="">COM_KAARBOOKING_FILTER_ALL_VEHICLE_TYPES</option>
+        </field>
+        <field name="state" type="list" label="COM_KAARBOOKING_FILTER_ALL_STATES" class="js-select-submit-on-change">
+            <option value="">COM_KAARBOOKING_FILTER_ALL_STATES</option>
+            <option value="1">COM_KAARBOOKING_STATE_SHOWN</option>
+            <option value="0">COM_KAARBOOKING_STATE_HIDDEN</option>
+        </field>
+    </fields>
+    <fields name="list">
+        <field name="limit" type="limitbox" label="JGLOBAL_LIST_LIMIT" default="20" class="js-select-submit-on-change" />
+    </fields>
+</form>

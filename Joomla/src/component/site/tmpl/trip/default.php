@@ -25,10 +25,12 @@ foreach ($this->access as $name => $value) {
 $access .= HTMLHelper::_('form.token');
 ?>
 <div class="kaar-booking kaar-booking__trip">
+    <?php if ($this->owner) : ?><p><a href="<?php echo Route::_('index.php?option=com_kaarbooking&view=mybookings'); ?>"><?php echo Text::_('COM_KAARBOOKING_MY_BOOKINGS'); ?></a></p><?php endif; ?>
     <header>
         <h1><?php echo Text::_('COM_KAARBOOKING_TRIP_HEADING_' . $key); ?></h1>
         <p><?php echo Text::_('COM_KAARBOOKING_TRIP_TEXT_' . $key); ?></p>
     </header>
+    <?php if ($b['attention_code'] === 'cancel_requested') : ?><p class="kaar-booking__message"><?php echo Text::_('COM_KAARBOOKING_CANCEL_WAITING'); ?></p><?php endif; ?>
 
     <?php if ($this->payable) : ?>
         <section class="kaar-booking__payment" aria-labelledby="kaar-pay">
@@ -82,5 +84,32 @@ $access .= HTMLHelper::_('form.token');
                 <dt><strong><?php echo Text::_('COM_KAARBOOKING_TOTAL'); ?></strong></dt><dd><strong><?php echo $e(Money::format($total, $currency)); ?></strong></dd>
             </dl>
         </section>
+    <?php endif; ?>
+
+    <?php if ($this->payments) : ?>
+        <section aria-labelledby="kaar-receipt" class="kaar-booking__receipt">
+            <h2 id="kaar-receipt"><?php echo Text::_('COM_KAARBOOKING_RECEIPT'); ?></h2>
+            <?php foreach ($this->payments as $payment) : ?>
+                <dl class="kaar-booking__details">
+                    <dt><?php echo Text::_('COM_KAARBOOKING_AMOUNT_PAID'); ?></dt><dd><strong><?php echo $e(Money::format(Money::toMinor((string) $payment['amount']), (string) $payment['currency'])); ?></strong></dd>
+                    <dt><?php echo Text::_('COM_KAARBOOKING_PAID_ON'); ?></dt><dd><?php echo $e($this->time->display((string) $payment['verified_at'])); ?></dd>
+                    <dt><?php echo Text::_('COM_KAARBOOKING_PAID_BY'); ?></dt><dd><?php echo Text::_($payment['provider'] === 'razorpay' ? 'COM_KAARBOOKING_PAID_ONLINE' : 'COM_KAARBOOKING_PAID_DIRECTLY'); ?></dd>
+                    <dt><?php echo Text::_('COM_KAARBOOKING_PAYMENT_REFERENCE'); ?></dt><dd><?php echo $e($payment['provider_payment_id']); ?></dd>
+                </dl>
+            <?php endforeach; ?>
+            <button class="kaar-booking__secondary" type="button" data-kaar-print hidden><?php echo Text::_('COM_KAARBOOKING_PRINT_RECEIPT'); ?></button>
+        </section>
+    <?php endif; ?>
+
+    <?php if ($this->cancel !== '') : ?>
+        <details class="kaar-booking__cancel">
+            <summary><?php echo Text::_($this->cancel === 'cancel' ? 'COM_KAARBOOKING_CANCEL_BOOKING' : 'COM_KAARBOOKING_ASK_TO_CANCEL'); ?></summary>
+            <form method="post" action="<?php echo Route::_('index.php?option=com_kaarbooking&task=trip.cancel'); ?>" class="kaar-booking__form">
+                <p><?php echo Text::_($this->cancel === 'cancel' ? 'COM_KAARBOOKING_CANCEL_BOOKING_DESC' : 'COM_KAARBOOKING_ASK_TO_CANCEL_DESC'); ?></p>
+                <div class="kaar-booking__field"><label for="kaar-cancel-reason"><?php echo Text::_('COM_KAARBOOKING_CANCEL_REASON'); ?></label><input id="kaar-cancel-reason" name="reason" type="text" maxlength="500"></div>
+                <div><button class="kaar-booking__danger"><?php echo Text::_($this->cancel === 'cancel' ? 'COM_KAARBOOKING_CANCEL_BOOKING' : 'COM_KAARBOOKING_ASK_TO_CANCEL'); ?></button></div>
+                <?php echo $access; ?>
+            </form>
+        </details>
     <?php endif; ?>
 </div>

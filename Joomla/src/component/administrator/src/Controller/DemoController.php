@@ -31,7 +31,7 @@ final class DemoController extends BaseController
             throw new \RuntimeException('Not authorised', 403);
         }
 
-        if ($this->input->post->getInt('confirm_demo') !== 1) {
+        if ($this->input->post->getInt('confirm_demo', 0) !== 1) {
             throw new \DomainException('Demo-data confirmation is required.');
         }
 
@@ -289,7 +289,7 @@ final class DemoController extends BaseController
         }
 
         $this->app->enqueueMessage('Fictional demo records were installed. They are labelled DEMO and must be removed or replaced before production.', 'success');
-        $this->setRedirect(Route::_('index.php?option=com_kaarbooking&view=dashboard', false));
+        $this->setRedirect(Route::_('index.php?option=com_kaarbooking&view=bookings', false));
     }
 
     private function assertOperationalTablesAreEmpty(DatabaseInterface $db): void

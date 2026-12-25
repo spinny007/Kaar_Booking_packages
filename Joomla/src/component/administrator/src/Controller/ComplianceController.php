@@ -52,7 +52,7 @@ final class ComplianceController extends BaseController
             Text::sprintf('COM_KAARBOOKING_COMPLIANCE_RECALCULATED', $summary['driver'], $summary['vehicle'], $summary['blocked'], $summary['expiring'], $summary['reminders']),
             'success'
         );
-        $this->setRedirect(Route::_('index.php?option=com_kaarbooking&view=dashboard', false));
+        $this->setRedirect(Route::_('index.php?option=com_kaarbooking&view=kyc', false));
     }
 
     /** @return list<int> */

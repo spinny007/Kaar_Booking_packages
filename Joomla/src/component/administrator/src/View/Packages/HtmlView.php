@@ -1,9 +1,38 @@
 <?php
-namespace KaarBooking\Component\KaarBooking\Administrator\View\Packages;defined('_JEXEC') or die;use Joomla\CMS\Factory;use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
-final class HtmlView extends BaseHtmlView{public array $items=[],$types=[],$stats=[],$filters=[];public function display($tpl=null):void{if(!Factory::getApplication()->getIdentity()->authorise('core.manage','com_kaarbooking'))throw new \RuntimeException('Not authorised',403);$app=Factory::getApplication();$db=Factory::getContainer()->get(\Joomla\Database\DatabaseInterface::class);$this->filters=['search'=>trim((string)$app->input->getString('filter_search','')),'mode'=>$app->input->getCmd('filter_mode',''),'state'=>(string)$app->input->getString('filter_state','')];$q=$db->getQuery(true)->select(['p.*','t.title AS vehicle_type','m.path AS image_path'])->from('#__kaar_packages p')->join('LEFT','#__kaar_vehicle_types t ON t.id=p.vehicle_type_id')->join('LEFT',"#__kaar_media m ON m.subject_type='package' AND m.subject_id=p.id AND m.ordering=0");if($this->filters['search']!=='')$q->where('p.title LIKE '.$db->quote('%'.$this->filters['search'].'%'));if($this->filters['mode']!=='')$q->where('p.booking_mode='.$db->quote($this->filters['mode']));if($this->filters['state']!=='')$q->where('p.state='.(int)$this->filters['state']);$q->order('p.ordering,p.title');$this->items=$db->setQuery($q,0,500)->loadAssocList()?:[];$this->types=$db->setQuery('SELECT id,title FROM #__kaar_vehicle_types WHERE state=1 ORDER BY ordering,title')->loadAssocList()?:[];$this->stats=['total'=>(int)$db->setQuery('SELECT COUNT(*) FROM #__kaar_packages')->loadResult(),'published'=>(int)$db->setQuery('SELECT COUNT(*) FROM #__kaar_packages WHERE state=1')->loadResult(),'whole_vehicle'=>(int)$db->setQuery("SELECT COUNT(*) FROM #__kaar_packages WHERE booking_mode='whole_vehicle'")->loadResult(),'per_seat'=>(int)$db->setQuery("SELECT COUNT(*) FROM #__kaar_packages WHERE booking_mode='per_seat'")->loadResult()];parent::display($tpl);}}
 
+declare(strict_types=1);
 
+namespace KaarBooking\Component\KaarBooking\Administrator\View\Packages;
 
+defined('_JEXEC') or die;
 
+use Joomla\CMS\Language\Text;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Pricing\Money;
+use KaarBooking\Component\KaarBooking\Administrator\View\Entity\RecordListView;
+use KaarBooking\Component\KaarBooking\Administrator\View\Ui;
 
+final class HtmlView extends RecordListView
+{
+    public string $record = 'package';
+    public array $columns = [
+        'title' => 'JGLOBAL_TITLE',
+        'duration_days' => 'COM_KAARBOOKING_DURATION',
+        'booking_mode' => 'COM_KAARBOOKING_BOOKING_MODE',
+        'type_title' => 'COM_KAARBOOKING_VEHICLE_TYPE',
+        'base_price' => 'COM_KAARBOOKING_PRICE_PACKAGE',
+        'state' => 'JSTATUS',
+    ];
 
+    public function cell(string $column, array $item): string
+    {
+        return match ($column) {
+            'title' => $this->editLink($item, (string) $item[$column]),
+            'duration_days' => Ui::text(Text::plural('COM_KAARBOOKING_N_DAYS', (int) $item['duration_days']) . ', ' . Text::plural('COM_KAARBOOKING_N_NIGHTS', (int) $item['duration_nights'])),
+            'booking_mode' => Ui::text(Ui::label('MODE_', (string) $item[$column])),
+            'type_title' => Ui::text($item[$column] ?? Ui::label('', 'ANY_VEHICLE_TYPE')),
+            'base_price' => Ui::text(Money::format(Money::toMinor((string) $item[$column]), (string) $item['currency'])),
+            'state' => Ui::badge(Ui::label('', (int) $item[$column] === 1 ? 'STATE_SHOWN' : 'STATE_HIDDEN'), (int) $item[$column] === 1 ? 'good' : ''),
+            default => parent::cell($column, $item),
+        };
+    }
+}

@@ -14,6 +14,7 @@ use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\BookingStatus
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\TripTime;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Pricing\Money;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Pricing\PriceCalculator;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Pricing\PriceInputs;
 use KaarBooking\Component\KaarBooking\Administrator\Infrastructure\Persistence\BookingRepository;
 
 /** Sets or replaces the price and asks the customer to pay it. */
@@ -114,41 +115,19 @@ final class QuoteBooking
             return $saved['inputs'];
         }
 
-        $values = [
-            'distanceKm' => 0, 'perKm' => 0, 'minKmPerDay' => 0, 'driverAllowance' => 0, 'baseFare' => 0, 'tolls' => 0, 'discount' => 0,
-            'days' => $this->time->days((string) $booking['departure_at'], $booking['return_at']),
-            'taxPercent' => (float) $this->params->get('tax_percent', 0),
-        ];
+        $days = $this->time->days((string) $booking['departure_at'], $booking['return_at']);
+        $tax = (float) $this->params->get('tax_percent', 0);
 
         if ((int) $booking['package_id'] > 0) {
             $package = $this->db->setQuery('SELECT base_price, booking_mode FROM ' . $this->db->quoteName('#__kaar_packages') . ' WHERE id = ' . (int) $booking['package_id'])->loadAssoc();
 
-            if ($package) {
-                $values['baseFare'] = (float) $package['base_price'] * ($package['booking_mode'] === 'per_seat' ? (int) $booking['passengers'] : 1);
-            }
-
-            return $values;
+            return $package ? PriceInputs::fromPackage($package, (int) $booking['passengers'], $days, $tax) : PriceInputs::blank($days, $tax);
         }
 
-        $plan = $this->db->setQuery(
-            'SELECT * FROM ' . $this->db->quoteName('#__kaar_price_plans') . ' WHERE state = 1 AND vehicle_type_id = ' . (int) $booking['vehicle_type_id']
-            . ' AND service_type IN (' . $this->db->quote('') . ', ' . $this->db->quote((string) $booking['service_type']) . ') ORDER BY service_type DESC, id DESC',
-            0,
-            1
-        )->loadAssoc();
+        $plans = $this->db->setQuery('SELECT * FROM ' . $this->db->quoteName('#__kaar_price_plans') . ' WHERE state = 1 AND vehicle_type_id = ' . (int) $booking['vehicle_type_id'])->loadAssocList() ?: [];
+        $plan = PriceInputs::choose($plans, (int) $booking['vehicle_type_id'], (string) $booking['service_type']);
 
-        if ($plan) {
-            $values = array_merge($values, [
-                'perKm' => (float) $plan['per_km'], 'minKmPerDay' => (float) $plan['min_km_per_day'], 'driverAllowance' => (float) $plan['driver_allowance'],
-                'baseFare' => (float) $plan['base_fare'], 'taxPercent' => (float) $plan['tax_percent'],
-            ]);
-        }
-
-        if ($booking['driver_mode'] === 'self_drive') {
-            $values['driverAllowance'] = 0;
-        }
-
-        return $values;
+        return $plan ? PriceInputs::fromPlan($plan, $days, (string) $booking['driver_mode']) : PriceInputs::blank($days, $tax);
     }
 
     private function uuid(): string

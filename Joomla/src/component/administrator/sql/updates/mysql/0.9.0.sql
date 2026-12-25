@@ -1,0 +1,1 @@
+-- Version marker: 0.9.0 introduces the shared administrator workspace and stable API metadata without destructive schema changes.

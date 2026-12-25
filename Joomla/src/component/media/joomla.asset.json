@@ -1,12 +1,13 @@
 {
   "$schema": "https://developer.joomla.org/schemas/json-schema/web_assets.json",
   "name": "com_kaarbooking",
-  "version": "0.8.1",
+  "version": "0.9.2",
   "license": "GPL-2.0-or-later",
   "assets": [
-    {"name":"com_kaarbooking.site","type":"style","uri":"com_kaarbooking/site.css","version":"0.8.1"},
-    {"name":"com_kaarbooking.booking","type":"script","uri":"com_kaarbooking/booking.js","attributes":{"type":"module"},"version":"0.8.1"},
-    {"name":"com_kaarbooking.razorpay-checkout","type":"script","uri":"com_kaarbooking/razorpay-checkout.js","dependencies":["core","com_kaarbooking.razorpay-sdk"],"attributes":{"type":"module"},"version":"0.8.1"}
+    {"name":"com_kaarbooking.site","type":"style","uri":"com_kaarbooking/site.css","version":"0.9.2"},
+    {"name":"com_kaarbooking.admin","type":"style","uri":"com_kaarbooking/administrator.css","version":"0.9.2"},
+    {"name":"com_kaarbooking.booking","type":"script","uri":"com_kaarbooking/booking.js","attributes":{"type":"module"},"version":"0.9.2"},
+    {"name":"com_kaarbooking.razorpay-checkout","type":"script","uri":"com_kaarbooking/razorpay-checkout.js","dependencies":["core","com_kaarbooking.razorpay-sdk"],"attributes":{"type":"module"},"version":"0.9.2"}
   ]
 }
 

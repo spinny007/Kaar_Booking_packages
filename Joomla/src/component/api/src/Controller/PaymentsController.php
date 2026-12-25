@@ -26,7 +26,7 @@ final class PaymentsController extends BaseJsonController
         $db=$this->db();
         $now=Factory::getDate()->toSql();
         try {
-            $db->insertObject('#__kaar_webhook_events',(object)['provider'=>'razorpay','event_id'=>$eventId,'event_type'=>mb_substr((string)($payload['event']??''),0,100),'payload_hash'=>hash('sha256',$raw),'status'=>'received','processed_at'=>null,'created'=>$now],'id');
+            $webhook=(object)['provider'=>'razorpay','event_id'=>$eventId,'event_type'=>mb_substr((string)($payload['event']??''),0,100),'payload_hash'=>hash('sha256',$raw),'status'=>'received','processed_at'=>null,'created'=>$now];$db->insertObject('#__kaar_webhook_events',$webhook,'id');
         } catch (\Throwable $error) {
             $existing=$db->setQuery($db->getQuery(true)->select(['status','payload_hash'])->from('#__kaar_webhook_events')->where('provider='.$db->quote('razorpay'))->where('event_id='.$db->quote($eventId)),0,1)->loadObject();
             if(!$existing)throw $error;

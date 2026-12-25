@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS `#__kaar_vehicles` (
   `registration_number` varchar(64) NOT NULL,
   `make` varchar(100) NOT NULL DEFAULT '', `model` varchar(100) NOT NULL DEFAULT '', `model_year` smallint unsigned DEFAULT NULL,
   `condition_status` varchar(32) NOT NULL DEFAULT 'good', `operational_status` varchar(32) NOT NULL DEFAULT 'active',
-  `compliance_status` varchar(32) NOT NULL DEFAULT 'pending', `odometer_km` decimal(12,2) DEFAULT NULL,
+  `compliance_status` varchar(32) NOT NULL DEFAULT 'pending', `compliance_blocked` tinyint NOT NULL DEFAULT 1, `odometer_km` decimal(12,2) DEFAULT NULL,
   `state` tinyint NOT NULL DEFAULT 1, `created` datetime NOT NULL, `modified` datetime DEFAULT NULL,
   PRIMARY KEY (`id`), UNIQUE KEY `idx_kaar_vehicle_registration` (`registration_number`), KEY `idx_kaar_vehicle_type` (`vehicle_type_id`), KEY `idx_kaar_vehicle_company` (`company_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS `#__kaar_drivers` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT, `user_id` int unsigned DEFAULT NULL, `company_id` bigint unsigned DEFAULT NULL,
   `licence_number_masked` varchar(32) NOT NULL DEFAULT '', `licence_number_hash` char(64) DEFAULT NULL,
   `display_name` varchar(190) NOT NULL, `date_of_birth` date DEFAULT NULL, `phone_masked` varchar(32) NOT NULL DEFAULT '',
-  `status` varchar(32) NOT NULL DEFAULT 'pending', `compliance_status` varchar(32) NOT NULL DEFAULT 'pending',
+  `status` varchar(32) NOT NULL DEFAULT 'pending', `compliance_status` varchar(32) NOT NULL DEFAULT 'pending', `compliance_blocked` tinyint NOT NULL DEFAULT 1,
   `online_state` varchar(16) NOT NULL DEFAULT 'offline', `created` datetime NOT NULL, `modified` datetime DEFAULT NULL,
   PRIMARY KEY (`id`), UNIQUE KEY `idx_kaar_driver_user` (`user_id`), UNIQUE KEY `idx_kaar_driver_licence` (`licence_number_hash`), KEY `idx_kaar_driver_company` (`company_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
@@ -89,7 +89,8 @@ INSERT IGNORE INTO `#__kaar_document_types` (`title`,`code`,`subject_type`,`expi
 ('Address proof','address_proof','customer',0,1,1,1),
 ('Driving licence','driving_licence','driver',1,1,1,1),
 ('Address proof','address_proof','driver',0,1,1,2),
-('Police verification','police_verification','driver',1,0,1,3),
+('Aadhaar / government identity proof','identity_proof','driver',0,1,1,3),
+('Police verification','police_verification','driver',1,0,1,4),
 ('Registration certificate','registration_certificate','vehicle',0,1,1,1),
 ('Commercial permit','commercial_permit','vehicle',1,1,1,2),
 ('Commercial insurance','commercial_insurance','vehicle',1,1,1,3),
@@ -102,12 +103,29 @@ CREATE TABLE IF NOT EXISTS `#__kaar_document_reviews` (
   PRIMARY KEY (`id`), KEY `idx_kaar_review_document` (`document_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS `#__kaar_compliance_events` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT, `subject_type` varchar(32) NOT NULL, `subject_id` bigint unsigned NOT NULL,
+  `from_status` varchar(32) DEFAULT NULL, `to_status` varchar(32) NOT NULL, `event_type` varchar(64) NOT NULL,
+  `details_json` text, `actor_id` int unsigned NOT NULL DEFAULT 0, `created` datetime NOT NULL,
+  PRIMARY KEY (`id`), KEY `idx_kaar_compliance_subject` (`subject_type`,`subject_id`,`created`), KEY `idx_kaar_compliance_event` (`event_type`,`created`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS `#__kaar_vehicle_inspections` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT, `vehicle_id` bigint unsigned NOT NULL, `driver_id` bigint unsigned DEFAULT NULL, `inspector_id` int unsigned NOT NULL,
   `inspection_date` date NOT NULL, `result` varchar(24) NOT NULL, `odometer_km` decimal(12,2) DEFAULT NULL,
   `checklist_json` longtext NOT NULL, `notes` text, `next_due_date` date DEFAULT NULL,
   `created` datetime NOT NULL, `modified` datetime DEFAULT NULL,
   PRIMARY KEY (`id`), KEY `idx_kaar_inspection_vehicle` (`vehicle_id`,`inspection_date`), KEY `idx_kaar_inspection_driver` (`driver_id`,`inspection_date`), KEY `idx_kaar_inspection_due` (`result`,`next_due_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__kaar_driver_vehicle_assignments` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `driver_id` bigint unsigned NOT NULL, `vehicle_id` bigint unsigned NOT NULL,
+  `assigned_by` int unsigned NOT NULL, `starts_at` datetime NOT NULL, `ends_at` datetime DEFAULT NULL,
+  `status` varchar(24) NOT NULL DEFAULT 'active', `notes` text,
+  `created` datetime NOT NULL, `modified` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`), KEY `idx_kaar_assignment_driver` (`driver_id`,`status`,`starts_at`),
+  KEY `idx_kaar_assignment_vehicle` (`vehicle_id`,`status`,`starts_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `#__kaar_media` (
@@ -157,7 +175,7 @@ CREATE TABLE IF NOT EXISTS `#__kaar_bookings` (
   `departure_at` datetime NOT NULL, `return_at` datetime DEFAULT NULL, `passengers` smallint unsigned NOT NULL DEFAULT 1,
   `driver_mode` varchar(24) NOT NULL DEFAULT 'with_driver', `status` varchar(40) NOT NULL DEFAULT 'pending_admin_review',
   `payment_status` varchar(32) NOT NULL DEFAULT 'unpaid', `pricing_snapshot` longtext, `total_amount` decimal(14,2) NOT NULL DEFAULT 0,
-  `currency` char(3) NOT NULL DEFAULT 'INR', `admin_notes` text, `created_by` int unsigned NOT NULL DEFAULT 0,
+  `currency` char(3) NOT NULL DEFAULT 'INR', `admin_notes` text, `attention_code` varchar(64) DEFAULT NULL, `attention_details` text, `created_by` int unsigned NOT NULL DEFAULT 0,
   `created` datetime NOT NULL, `modified_by` int unsigned NOT NULL DEFAULT 0, `modified` datetime DEFAULT NULL, `version` int unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`), UNIQUE KEY `idx_kaar_booking_reference` (`reference`),
   KEY `idx_kaar_booking_queue` (`status`,`departure_at`), KEY `idx_kaar_booking_customer` (`customer_id`,`created`), KEY `idx_kaar_booking_package` (`package_id`,`departure_id`)
@@ -226,9 +244,9 @@ CREATE TABLE IF NOT EXISTS `#__kaar_driver_locations` (
 CREATE TABLE IF NOT EXISTS `#__kaar_notifications` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT, `user_id` int unsigned DEFAULT NULL, `channel` varchar(24) NOT NULL,
   `event_type` varchar(64) NOT NULL, `subject_type` varchar(32) NOT NULL DEFAULT '', `subject_id` bigint unsigned DEFAULT NULL,
-  `payload_json` text NOT NULL, `status` varchar(24) NOT NULL DEFAULT 'queued', `attempts` smallint unsigned NOT NULL DEFAULT 0,
+  `payload_json` text NOT NULL, `dedupe_key` char(64) DEFAULT NULL, `status` varchar(24) NOT NULL DEFAULT 'queued', `attempts` smallint unsigned NOT NULL DEFAULT 0,
   `available_at` datetime NOT NULL, `sent_at` datetime DEFAULT NULL, `last_error` text, `created` datetime NOT NULL,
-  PRIMARY KEY (`id`), KEY `idx_kaar_notification_queue` (`status`,`available_at`)
+  PRIMARY KEY (`id`), UNIQUE KEY `idx_kaar_notification_dedupe` (`dedupe_key`), KEY `idx_kaar_notification_queue` (`status`,`available_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `#__kaar_app_layouts` (

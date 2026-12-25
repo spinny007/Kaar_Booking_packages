@@ -1,15 +1,15 @@
 <?php
 namespace KaarBooking\Plugin\Webservices\KaarBooking\Extension;defined('_JEXEC') or die;
-use Joomla\CMS\Component\ComponentHelper;use Joomla\CMS\Plugin\CMSPlugin;use Joomla\CMS\Router\ApiRouter;use Joomla\Router\Route;use Joomla\Event\SubscriberInterface;
+use Joomla\CMS\Component\ComponentHelper;use Joomla\CMS\Event\Application\BeforeApiRouteEvent;use Joomla\CMS\Plugin\CMSPlugin;use Joomla\Router\Route;use Joomla\Event\SubscriberInterface;
 final class KaarBooking extends CMSPlugin implements SubscriberInterface
 {
  public static function getSubscribedEvents():array{return ['onBeforeApiRoute'=>'onBeforeApiRoute'];}
- public function onBeforeApiRoute(&$router):void
+ public function onBeforeApiRoute(BeforeApiRouteEvent $event):void
  {
-  if(!$router instanceof ApiRouter)return;$p=ComponentHelper::getParams('com_kaarbooking');if(!(int)$p->get('api_enabled',1))return;$d=['component'=>'com_kaarbooking'];$public=['component'=>'com_kaarbooking','public'=>true];$routes=[];
+  $router=$event->getRouter();$p=ComponentHelper::getParams('com_kaarbooking');if(!(int)$p->get('api_enabled',1))return;$d=['component'=>'com_kaarbooking'];$public=['component'=>'com_kaarbooking','public'=>true];$routes=[];
   if((int)$p->get('api_otp_login_enabled',1))$routes=array_merge($routes,[new Route(['POST'],'v1/kaar/auth/challenge','auth.challenge',[],$public),new Route(['POST'],'v1/kaar/auth/verify','auth.verify',[],$public),new Route(['POST'],'v1/kaar/auth/refresh','auth.refresh',[],$public),new Route(['POST'],'v1/kaar/auth/logout','auth.logout',[],$d)]);
   // Public catalogue/configuration reads expose no secrets and are consumed by the website and WordPress connector.
-  $routes=array_merge($routes,[new Route(['GET'],'v1/kaar/config','config.display',[],$public),new Route(['GET'],'v1/kaar/vehicle-types','vehicletypes.display',[],$public),new Route(['GET'],'v1/kaar/packages','packages.display',[],$public),new Route(['GET'],'v1/kaar/app-layout','applayout.display',[],$public)]);
+  $routes=array_merge($routes,[new Route(['GET'],'v1/kaar/system','system.display',[],$public),new Route(['GET'],'v1/kaar/config','config.display',[],$public),new Route(['GET'],'v1/kaar/vehicle-types','vehicletypes.display',[],$public),new Route(['GET'],'v1/kaar/packages','packages.display',[],$public),new Route(['GET'],'v1/kaar/app-layout','applayout.display',[],$public)]);
   $routes=array_merge($routes,[new Route(['GET'],'v1/kaar/customer/profile','customer.display',[],$d),new Route(['PATCH'],'v1/kaar/customer/profile','customer.update',[],$d)]);
   if((int)$p->get('api_booking_enabled',1))$routes=array_merge($routes,[new Route(['POST'],'v1/kaar/bookings','bookings.create',[],$d),new Route(['GET'],'v1/kaar/bookings/:reference','bookings.display',['reference'=>'([A-Za-z0-9-]+)'],$d)]);
   if($p->get('payment_provider','razorpay')==='razorpay')$routes=array_merge($routes,[new Route(['POST'],'v1/kaar/payments/razorpay/order','payments.create',[],$d),new Route(['POST'],'v1/kaar/payments/razorpay/verify','payments.verify',[],$d),new Route(['POST'],'v1/kaar/payments/razorpay/webhook','payments.webhook',[],$public)]);

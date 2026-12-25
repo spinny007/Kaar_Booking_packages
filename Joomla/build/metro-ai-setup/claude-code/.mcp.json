@@ -1,0 +1,9 @@
+{
+    "mcpServers": {
+        "metro-ai": {
+            "type": "http",
+            "url": "https://localhost/joomla/api/index.php/v1/metroai/mcp",
+            "headersHelper": "printf '{\"X-Joomla-Token\":\"%s\"}' \"$METRO_AI_TOKEN\""
+        }
+    }
+}

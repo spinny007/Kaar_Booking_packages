@@ -1,0 +1,3 @@
+[mcp_servers.metro-ai]
+url = "https://localhost/joomla/api/index.php/v1/metroai/mcp"
+bearer_token_env_var = "METRO_AI_TOKEN"

@@ -41,11 +41,12 @@ try {
     New-ExtensionZip (Join-Path $source 'plugins\api-authentication\kaarbooking') 'plg_api-authentication_kaarbooking.zip'
     New-ExtensionZip (Join-Path $source 'plugins\task\kaarbooking') 'plg_task_kaarbooking.zip'
     Copy-Item -LiteralPath (Join-Path $source 'pkg_kaarbooking.xml') -Destination (Join-Path $packageStage 'pkg_kaarbooking.xml')
+    Copy-Item -LiteralPath (Join-Path $source 'package-script.php') -Destination (Join-Path $packageStage 'script.php')
     Copy-Item -LiteralPath (Join-Path $source 'language') -Destination (Join-Path $packageStage 'language') -Recurse
-    $packageZip = Join-Path $OutputDirectory 'pkg_kaarbooking_0.8.1.zip'
+    $packageZip = Join-Path $OutputDirectory 'pkg_kaarbooking_0.9.2.zip'
     New-PortableZip $packageStage $packageZip
 
-    $wpZip = Join-Path $OutputDirectory 'plg_wordpress_kaar_booking_0.8.1.zip'
+    $wpZip = Join-Path $OutputDirectory 'plg_wordpress_kaar_booking_0.9.2.zip'
     New-PortableZip (Join-Path (Split-Path $PSScriptRoot -Parent) 'WordPress\kaar-booking') $wpZip
     Get-Item -LiteralPath $packageZip, $wpZip | Select-Object FullName, Length, LastWriteTime
 }

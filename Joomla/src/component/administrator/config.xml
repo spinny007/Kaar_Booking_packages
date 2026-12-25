@@ -30,6 +30,10 @@
         <field name="kyc_delete_after_verify" type="radio" default="1" label="COM_KAARBOOKING_CONFIG_KYC_DELETE"><option value="1">JYES</option><option value="0">JNO</option></field>
         <field name="private_storage_path" type="text" default="" label="COM_KAARBOOKING_CONFIG_PRIVATE_STORAGE" description="COM_KAARBOOKING_CONFIG_PRIVATE_STORAGE_DESC" />
     </fieldset>
+    <fieldset name="compliance" label="COM_KAARBOOKING_CONFIG_COMPLIANCE">
+        <field name="compliance_warning_days" type="number" default="30" min="0" max="365" label="COM_KAARBOOKING_CONFIG_COMPLIANCE_WARNING_DAYS" description="COM_KAARBOOKING_CONFIG_COMPLIANCE_WARNING_DAYS_DESC" />
+        <field name="compliance_reminder_offsets" type="text" default="60,30,15,7,1" filter="string" label="COM_KAARBOOKING_CONFIG_COMPLIANCE_REMINDERS" description="COM_KAARBOOKING_CONFIG_COMPLIANCE_REMINDERS_DESC" />
+    </fieldset>
     <fieldset name="api" label="COM_KAARBOOKING_CONFIG_API">
         <field name="api_enabled" type="radio" default="1" label="COM_KAARBOOKING_CONFIG_API_ENABLED"><option value="1">JYES</option><option value="0">JNO</option></field>
         <field name="api_otp_login_enabled" type="radio" default="1" label="COM_KAARBOOKING_CONFIG_API_OTP_LOGIN"><option value="1">JYES</option><option value="0">JNO</option></field>

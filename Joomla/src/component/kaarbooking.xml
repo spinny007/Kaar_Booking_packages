@@ -2,8 +2,8 @@
 <extension type="component" method="upgrade">
     <name>COM_KAARBOOKING</name>
     <element>com_kaarbooking</element>
-    <version>0.8.1</version>
-    <creationDate>2026-09</creationDate>
+    <version>0.9.2</version>
+    <creationDate>2026-10</creationDate>
     <author>Kaar Booking</author>
     <license>GNU General Public License version 2 or later</license>
     <description>COM_KAARBOOKING_XML_DESCRIPTION</description>
@@ -39,6 +39,7 @@
         <menu view="dashboard" img="class:calendar">COM_KAARBOOKING</menu>
         <submenu>
             <menu link="option=com_kaarbooking&amp;view=dashboard">COM_KAARBOOKING_MENU_DASHBOARD</menu>
+            <menu link="option=com_kaarbooking&amp;view=onboarding">COM_KAARBOOKING_MENU_ONBOARDING</menu>
             <menu link="option=com_kaarbooking&amp;view=bookings">COM_KAARBOOKING_MENU_BOOKINGS</menu>
             <menu link="option=com_kaarbooking&amp;view=customers">COM_KAARBOOKING_MENU_CUSTOMERS</menu>
             <menu link="option=com_kaarbooking&amp;view=livetrips">COM_KAARBOOKING_MENU_LIVE_TRIPS</menu>
@@ -52,6 +53,7 @@
         <files folder="administrator">
             <folder>services</folder>
             <folder>src</folder>
+            <folder>layouts</folder>
             <folder>tmpl</folder>
             <folder>sql</folder>
             <filename>access.xml</filename>

@@ -1,0 +1,14 @@
+{
+    "mcpServers": {
+        "metro-ai": {
+            "command": "npx",
+            "args": [
+                "-y",
+                "mcp-remote",
+                "https://localhost/joomla/api/index.php/v1/metroai/mcp",
+                "--header",
+                "X-Joomla-Token:${METRO_AI_TOKEN}"
+            ]
+        }
+    }
+}

@@ -1,0 +1,1 @@
+-- Version marker: 0.9.1 adds guarded booking allocation without a schema change.

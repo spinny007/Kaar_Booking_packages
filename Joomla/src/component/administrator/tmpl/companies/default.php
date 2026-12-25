@@ -1,5 +1,6 @@
 <?php defined('_JEXEC') or die;use Joomla\CMS\HTML\HTMLHelper;use Joomla\CMS\Router\Route; ?>
-<div class="container-fluid"><h1>Touring companies, agencies &amp; unions</h1>
+<?php echo \Joomla\CMS\Layout\LayoutHelper::render('workspace',['active'=>'companies','title'=>'Organisations','subtitle'=>'Manage fleet owners, touring companies, travel agencies and unions.'],JPATH_COMPONENT_ADMINISTRATOR.'/layouts'); ?>
+<div class="container-fluid kaar-booking"><h1>Touring companies, agencies &amp; unions</h1>
 <div class="card mb-4"><div class="card-body"><h2 class="h4">Add organisation</h2>
 <form method="post" enctype="multipart/form-data" action="<?php echo Route::_('index.php?option=com_kaarbooking&task=companies.save'); ?>" class="row g-3">
 <div class="col-md-4"><input class="form-control" name="name" required maxlength="190" placeholder="Organisation name"></div>

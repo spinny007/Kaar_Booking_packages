@@ -41,6 +41,53 @@ final class CustomerBookings
         )->loadAssocList() ?: [];
     }
 
+    /**
+     * Newest request first. An id makes a safe place to continue from, because new bookings never move older ones.
+     *
+     * @param list<string> $statuses Empty for all
+     * @return list<array<string, mixed>>
+     */
+    public function before(int $userId, array $statuses, ?int $beforeId, int $limit): array
+    {
+        if ($userId < 1) {
+            return [];
+        }
+
+        return $this->db->setQuery(
+            'SELECT b.* FROM #__kaar_bookings AS b WHERE ' . $this->owned($userId)
+            . ($statuses ? ' AND b.status IN (' . implode(', ', array_map($this->db->quote(...), $statuses)) . ')' : '')
+            . ($beforeId !== null ? ' AND b.id < ' . $beforeId : '') . ' ORDER BY b.id DESC',
+            0,
+            $limit
+        )->loadAssocList() ?: [];
+    }
+
+    /**
+     * The vehicle and driver, once the office has assigned them.
+     *
+     * @param array<string, mixed> $booking
+     * @return array{vehicle: array<string, mixed>|null, driver: array<string, mixed>|null}
+     */
+    public function assignment(array $booking): array
+    {
+        $load = fn (string $type, string $table, string $columns): ?array => in_array($booking['status'], ['allocated', 'in_progress', 'completed'], true)
+            ? ($this->db->setQuery(
+                'SELECT ' . $columns . ' FROM ' . $table . ' AS r INNER JOIN #__kaar_booking_resources AS br ON br.resource_id = r.id WHERE br.booking_id = ' . (int) $booking['id']
+                . " AND br.status = 'allocated' AND br.resource_type = '" . $type . "'"
+            )->loadAssoc() ?: null)
+            : null;
+
+        return ['vehicle' => $load('vehicle', '#__kaar_vehicles', 'r.registration_number, r.make, r.model'), 'driver' => $load('driver', '#__kaar_drivers', 'r.display_name, r.phone')];
+    }
+
+    /** @return list<array<string, mixed>> Money received, online or recorded by the office */
+    public function payments(int $bookingId): array
+    {
+        return $this->db->setQuery(
+            "SELECT provider, provider_payment_id, amount, currency, verified_at FROM #__kaar_payments WHERE status IN ('captured', 'verified') AND booking_id = " . $bookingId . ' ORDER BY id'
+        )->loadAssocList() ?: [];
+    }
+
     /** @return array<string, mixed>|null */
     public function find(int $userId, string $reference): ?array
     {

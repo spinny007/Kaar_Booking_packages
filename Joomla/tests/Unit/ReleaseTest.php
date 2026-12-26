@@ -39,6 +39,17 @@ final class ReleaseTest extends TestCase
         }
     }
 
+    public function testFreshAndUpgradeSchemasContainPhaseThreeFields(): void
+    {
+        $install = (string) file_get_contents(self::ROOT . 'administrator/sql/install.mysql.utf8.sql');
+        $upgrade = (string) file_get_contents(self::ROOT . 'administrator/sql/updates/mysql/0.12.0.sql');
+
+        foreach (['`request_key` char(64) DEFAULT NULL', '`request_hash` char(64) DEFAULT NULL', 'UNIQUE KEY `idx_kaar_booking_request` (`request_key`)', '`claimed_at` datetime DEFAULT NULL', '#__kaar_rate_limits'] as $marker) {
+            self::assertStringContainsString($marker, $install);
+            self::assertStringContainsString($marker, $upgrade);
+        }
+    }
+
     /** These texts are chosen by a stored code, so the search for written-out keys below cannot see them. */
     public function testEveryStoredCodeHasAText(): void
     {

@@ -1,0 +1,1160 @@
+openapi: 3.1.0
+info:
+  title: Kaar Booking API
+  version: 1.1.0
+  summary: Scheduled vehicle and package bookings for customers and drivers.
+  license:
+    name: GPL-2.0-or-later
+    identifier: GPL-2.0-or-later
+  description: |
+    The contract of `/api/index.php/v1/kaar`. `API_CONTRACT.md` explains the rules behind it.
+    `tests/E2e/phase3.php` checks real responses against this file.
+
+    - Money is an integer in the smallest unit of its currency, for example paise.
+    - Times in requests need an offset. Times in responses are UTC and end in `Z`.
+    - Ignore fields you do not know. New ones can appear at any time.
+    - Every route except the payment webhook can answer 429 and 500.
+    - Realtime rides are switched off by default, may still change and are not described here.
+servers:
+  - url: https://example.com/api/index.php/v1/kaar
+    description: Replace the host with your Joomla site.
+security:
+  - kaarToken: []
+tags:
+  - name: Discovery
+  - name: Sign-in
+  - name: Customer
+  - name: Bookings
+  - name: Payments
+  - name: Driver
+paths:
+  /system:
+    get:
+      operationId: getSystem
+      tags: [Discovery]
+      summary: Service health and enabled capabilities
+      security: []
+      responses:
+        '200':
+          description: The service is running.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SystemResponse'}
+        4XX: {$ref: '#/components/responses/Problem'}
+  /config:
+    get:
+      operationId: getConfig
+      tags: [Discovery]
+      summary: Settings a client needs
+      security: []
+      responses:
+        '200':
+          description: Settings. For historical reasons they are not inside `data`.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConfigResponse'}
+        4XX: {$ref: '#/components/responses/Problem'}
+  /app-layout:
+    get:
+      operationId: getAppLayout
+      tags: [Discovery]
+      summary: The published layout of the app's home screen
+      security: []
+      responses:
+        '200':
+          description: The layout. For historical reasons it is not inside `data`.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AppLayoutResponse'}
+        4XX: {$ref: '#/components/responses/Problem'}
+  /vehicle-types:
+    get:
+      operationId: listVehicleTypes
+      tags: [Discovery]
+      summary: Vehicle types that can be booked
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - name: offset
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        '200':
+          description: One page of vehicle types.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VehicleTypesResponse'}
+        4XX: {$ref: '#/components/responses/Problem'}
+  /packages:
+    get:
+      operationId: listPackages
+      tags: [Discovery]
+      summary: Published packages
+      security: []
+      responses:
+        '200':
+          description: All published packages.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PackagesResponse'}
+        4XX: {$ref: '#/components/responses/Problem'}
+  /estimates:
+    post:
+      operationId: createEstimate
+      tags: [Bookings]
+      summary: Indicative prices for a trip or a package
+      description: |
+        Prices come from the operator's price plans and include tax. They leave out extra distance, tolls and parking.
+        Only the quote on a booking is binding. Nothing is stored.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EstimateRequest'}
+      responses:
+        '200':
+          description: Prices.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EstimateResponse'}
+        '422': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+  /auth/challenge:
+    post:
+      operationId: requestCode
+      tags: [Sign-in]
+      summary: Email a sign-in code
+      description: The answer is the same whether or not a code was sent.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: {type: string, format: email}
+      responses:
+        '202':
+          description: Accepted.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ChallengeResponse'}
+        4XX: {$ref: '#/components/responses/Problem'}
+  /auth/verify:
+    post:
+      operationId: verifyCode
+      tags: [Sign-in]
+      summary: Exchange the emailed code for tokens
+      description: Accounts with administrator access cannot sign in this way.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, otp]
+              properties:
+                email: {type: string, format: email}
+                otp: {type: string, pattern: '^\d{6}$'}
+                deviceName: {type: string, maxLength: 120}
+                dateOfBirth:
+                  type: string
+                  format: date
+                  description: Required the first time someone signs in. The customer must be 18 or older.
+      responses:
+        '200':
+          description: Signed in.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TokensResponse'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+  /auth/refresh:
+    post:
+      operationId: refreshTokens
+      tags: [Sign-in]
+      summary: Exchange a refresh token for new tokens
+      description: Each refresh token works once. Using an old one again ends the whole session.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: {type: string}
+                deviceName: {type: string, maxLength: 120}
+      responses:
+        '200':
+          description: New tokens.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TokensResponse'}
+        '401': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+  /auth/logout:
+    post:
+      operationId: signOut
+      tags: [Sign-in]
+      summary: End this session
+      responses:
+        '200':
+          description: Signed out.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LogoutResponse'}
+        '401': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+  /customer/profile:
+    get:
+      operationId: getProfile
+      tags: [Customer]
+      summary: The customer's own profile
+      responses:
+        '200':
+          description: The profile.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProfileResponse'}
+        '401': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+    patch:
+      operationId: updateProfile
+      tags: [Customer]
+      summary: Change the profile
+      description: Fields you leave out keep their value.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                displayName: {type: string, minLength: 1, maxLength: 190}
+                dateOfBirth: {type: string, format: date}
+                city: {type: string, maxLength: 100}
+                state: {type: string, maxLength: 100}
+                countryCode: {type: string, pattern: '^[A-Za-z]{2}$'}
+                postalCode: {type: string, maxLength: 20}
+                marketingConsent: {type: boolean}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProfileUpdatedResponse'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+  /kyc:
+    get:
+      operationId: listKycDocuments
+      tags: [Customer]
+      summary: Identity papers the customer has sent
+      description: The files themselves can never be downloaded.
+      responses:
+        '200':
+          description: The papers and their status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KycResponse'}
+        '401': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+  /kyc/address-proof:
+    post:
+      operationId: uploadAddressProof
+      tags: [Customer]
+      summary: Send an identity paper for review
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [proof]
+              properties:
+                proof:
+                  type: string
+                  contentMediaType: application/octet-stream
+                  description: PDF, JPEG, PNG or WebP, up to 5 MB.
+                proofType: {type: string, default: address_proof}
+      responses:
+        '201':
+          description: Received.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KycUploadedResponse'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+    delete:
+      operationId: deleteAddressProof
+      tags: [Customer]
+      summary: Delete the verified original
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/KycDeletedResponse'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+  /bookings:
+    get:
+      operationId: listBookings
+      tags: [Bookings]
+      summary: The customer's bookings, newest request first
+      parameters:
+        - name: status
+          in: query
+          description: One or more statuses, separated by commas.
+          explode: false
+          schema:
+            type: array
+            items: {$ref: '#/components/schemas/BookingStatus'}
+        - name: cursor
+          in: query
+          description: The `nextCursor` of the previous page.
+          schema: {type: string}
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of bookings.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BookingsResponse'}
+        '400': {$ref: '#/components/responses/Problem'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+    post:
+      operationId: createBooking
+      tags: [Bookings]
+      summary: Send a booking request
+      description: |
+        The office reviews every request and sends a price. Nothing is confirmed automatically.
+        Send an `Idempotency-Key` and repeat the same request with the same key when no answer arrives.
+        One email address can send five requests an hour.
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          description: A new random value, such as a UUID, for each booking. The key never expires.
+          schema: {type: string, minLength: 8, maxLength: 128, pattern: '^[!-~]+$'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/BookingRequest'}
+      responses:
+        '201':
+          description: The request is stored. A repeated request gets the first booking with its status now.
+          headers:
+            Location:
+              description: The address of the booking.
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BookingCreatedResponse'}
+        '400': {$ref: '#/components/responses/Problem'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '422': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+  /bookings/{reference}:
+    parameters:
+      - $ref: '#/components/parameters/Reference'
+    get:
+      operationId: getBooking
+      tags: [Bookings]
+      summary: One booking with its quote, payments, vehicle and driver
+      responses:
+        '200':
+          description: The booking.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BookingResponse'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+  /bookings/{reference}/quote:
+    parameters:
+      - $ref: '#/components/parameters/Reference'
+    get:
+      operationId: getQuote
+      tags: [Bookings]
+      summary: The current price of a booking
+      responses:
+        '200':
+          description: The quote.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/QuoteResponse'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+  /bookings/{reference}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Reference'
+    post:
+      operationId: cancelBooking
+      tags: [Bookings]
+      summary: Cancel, or ask the office to cancel a paid booking
+      description: |
+        `cancellation` on the booking says which of the two will happen. Repeating the call is safe.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: {type: string, maxLength: 500}
+      responses:
+        '200':
+          description: The booking after the call. `cancellationRequested` is true while the office decides.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/BookingResponse'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+  /payments/razorpay/order:
+    post:
+      operationId: createPaymentOrder
+      tags: [Payments]
+      summary: Start an online payment
+      description: Asking twice returns the same order until the price changes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bookingReference]
+              properties:
+                bookingReference: {type: string}
+      responses:
+        '201':
+          description: The order to open in Razorpay Checkout.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaymentOrderResponse'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+  /payments/razorpay/verify:
+    post:
+      operationId: verifyPayment
+      tags: [Payments]
+      summary: Report a finished payment
+      description: The server checks it with Razorpay. A payment never confirms a booking.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [razorpay_order_id, razorpay_payment_id, razorpay_signature]
+              properties:
+                razorpay_order_id: {type: string}
+                razorpay_payment_id: {type: string}
+                razorpay_signature: {type: string}
+      responses:
+        '200':
+          description: The payment is recorded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PaymentVerifiedResponse'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+        '502': {$ref: '#/components/responses/Problem'}
+  /payments/razorpay/webhook:
+    post:
+      operationId: receivePaymentEvent
+      tags: [Payments]
+      summary: Events from Razorpay
+      description: Each event is handled once. An event for an order of another shop is accepted and ignored.
+      security:
+        - razorpaySignature: []
+      parameters:
+        - name: X-Razorpay-Event-Id
+          in: header
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '200':
+          description: Handled now or before.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/WebhookResponse'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+        5XX: {$ref: '#/components/responses/Problem'}
+  /driver/trips:
+    get:
+      operationId: listDriverTrips
+      tags: [Driver]
+      summary: Assigned and running trips of the signed-in driver, soonest first
+      description: The driver record must be active and linked to the driver's Joomla account.
+      responses:
+        '200':
+          description: Up to 100 trips.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DriverTripsResponse'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+  /driver/trips/{reference}/start:
+    parameters:
+      - $ref: '#/components/parameters/Reference'
+    post:
+      operationId: startDriverTrip
+      tags: [Driver]
+      summary: Start a trip
+      description: Possible from six hours before departure. Repeating the call is safe.
+      responses:
+        '200':
+          description: The trip after the call.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DriverTripResponse'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+  /driver/trips/{reference}/complete:
+    parameters:
+      - $ref: '#/components/parameters/Reference'
+    post:
+      operationId: completeDriverTrip
+      tags: [Driver]
+      summary: Complete a trip
+      description: Repeating the call is safe.
+      responses:
+        '200':
+          description: The trip after the call.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DriverTripResponse'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '403': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        '409': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
+components:
+  securitySchemes:
+    kaarToken:
+      type: http
+      scheme: bearer
+      bearerFormat: kba_…
+      description: The access token from `/auth/verify`. It works on Kaar routes only.
+    razorpaySignature:
+      type: apiKey
+      in: header
+      name: X-Razorpay-Signature
+      description: HMAC-SHA256 of the raw body with the webhook secret.
+  parameters:
+    Reference:
+      name: reference
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[A-Za-z0-9-]+$'}
+    Limit:
+      name: limit
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+  responses:
+    Problem:
+      description: The request was not carried out. `code` is stable; `detail` is text for people.
+      headers:
+        Retry-After:
+          description: Seconds to wait. Sent with 429.
+          schema: {type: integer}
+      content:
+        application/problem+json:
+          schema: {$ref: '#/components/schemas/Problem'}
+  schemas:
+    Meta:
+      type: object
+      required: [apiVersion, requestId]
+      properties:
+        apiVersion: {const: v1}
+        requestId: {type: string}
+    Problem:
+      type: object
+      description: RFC 9457 problem details. `code`, `message` and `error` keep clients of 0.11 and earlier working.
+      required: [type, title, status, detail, code, message, requestId, error, meta]
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer, minimum: 400, maximum: 599}
+        detail: {type: string}
+        code: {type: string, pattern: '^[a-z_]+$'}
+        message: {type: string}
+        requestId: {type: string}
+        errors:
+          type: object
+          description: Message for each wrong field.
+          minProperties: 1
+          additionalProperties: {type: string}
+        error:
+          type: object
+          deprecated: true
+          required: [status, code, detail]
+          properties:
+            status: {type: integer}
+            code: {type: string}
+            detail: {type: string}
+        meta: {$ref: '#/components/schemas/Meta'}
+    Money:
+      type: object
+      required: [amount, currency]
+      additionalProperties: false
+      properties:
+        amount: {type: integer, description: 'Smallest unit, so 525000 is ₹5,250.00.'}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+    UtcTime:
+      type: string
+      format: date-time
+      pattern: 'Z$'
+    BookingStatus:
+      type: string
+      enum: [draft, pending_admin_review, quoted, pending_payment, paid_pending_confirmation, confirmed, allocated, in_progress, completed, rejected, cancelled, no_show]
+    ServiceType:
+      type: string
+      enum: [outstation_one_way, outstation_round_trip, airport, hourly, half_day, full_day, tour_package, wedding_event]
+    DriverMode:
+      type: string
+      enum: [with_driver, self_drive]
+    SystemResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [service, status, contractVersion, manualScheduledConfirmation, capabilities]
+          properties:
+            service: {const: kaar-booking}
+            status: {const: ok}
+            contractVersion: {type: string}
+            manualScheduledConfirmation: {type: boolean}
+            capabilities:
+              type: object
+              required: [scheduledBookings, estimates, driverTrips, customerKyc, realtimeDispatch, payments]
+              properties:
+                scheduledBookings: {type: boolean}
+                estimates: {type: boolean}
+                driverTrips: {type: boolean}
+                customerKyc: {type: boolean}
+                realtimeDispatch: {type: boolean}
+                payments: {type: string}
+        meta: {$ref: '#/components/schemas/Meta'}
+    ConfigResponse:
+      type: object
+      required: [apiVersion, manualConfirmation, currency, advanceDays, features, bookingModes, meta]
+      properties:
+        apiVersion: {const: v1}
+        manualConfirmation: {type: boolean}
+        currency: {type: string}
+        advanceDays: {type: integer}
+        driverLocationIntervalSeconds: {type: integer}
+        features:
+          type: object
+          additionalProperties: {type: boolean}
+        bookingModes:
+          type: array
+          items: {$ref: '#/components/schemas/DriverMode'}
+        meta: {$ref: '#/components/schemas/Meta'}
+    AppLayoutResponse:
+      type: object
+      required: [schemaVersion, contentVersion, locale, sections, meta]
+      properties:
+        schemaVersion: {type: integer}
+        contentVersion: {type: integer}
+        locale: {type: string}
+        publishedAt: {type: [string, 'null']}
+        sections: {type: array}
+        meta: {$ref: '#/components/schemas/Meta'}
+    VehicleTypesResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            required: [id, title, alias, passenger_capacity, luggage_capacity, with_driver, self_drive]
+            properties:
+              id: {type: integer}
+              title: {type: string}
+              alias: {type: string}
+              passenger_capacity: {type: integer}
+              luggage_capacity: {type: integer}
+              with_driver: {type: integer, enum: [0, 1]}
+              self_drive: {type: integer, enum: [0, 1]}
+        meta:
+          allOf:
+            - $ref: '#/components/schemas/Meta'
+            - type: object
+              required: [pagination]
+              properties:
+                pagination:
+                  type: object
+                  required: [limit, offset, count, total]
+                  properties:
+                    limit: {type: integer}
+                    offset: {type: integer}
+                    count: {type: integer}
+                    total: {type: [integer, 'null']}
+    PackagesResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            required: [id, title, alias, summary, duration_days, duration_nights, booking_mode, capacity, base_price, currency, items, images]
+            properties:
+              id: {type: integer}
+              title: {type: string}
+              alias: {type: string}
+              summary: {type: [string, 'null']}
+              duration_days: {type: integer}
+              duration_nights: {type: integer}
+              booking_mode: {type: string}
+              capacity: {type: [integer, 'null']}
+              base_price: {type: string, description: 'Decimal text without tax. Use /estimates for the price to show.'}
+              currency: {type: string}
+              items:
+                type: array
+                items:
+                  type: object
+                  required: [item_type, title, description]
+                  properties:
+                    item_type: {type: string}
+                    title: {type: string}
+                    description: {type: [string, 'null']}
+              images:
+                type: array
+                items: {type: string}
+        meta: {$ref: '#/components/schemas/Meta'}
+    EstimateRequest:
+      type: object
+      description: Send either `packageId`, or `serviceType` and `departureAt`.
+      anyOf:
+        - required: [packageId]
+        - required: [serviceType, departureAt]
+      properties:
+        packageId: {type: integer}
+        serviceType: {$ref: '#/components/schemas/ServiceType'}
+        departureAt: {type: string, format: date-time}
+        returnAt: {type: string, format: date-time, description: 'Required for `outstation_round_trip`, at most 90 days after departure.'}
+        driverMode:
+          allOf: [{$ref: '#/components/schemas/DriverMode'}]
+          default: with_driver
+        passengers: {type: integer, minimum: 1, maximum: 100, default: 1}
+    EstimateResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [days, vehicles, package]
+          properties:
+            days: {type: [integer, 'null'], description: Calendar days the price covers.}
+            vehicles:
+              type: array
+              items:
+                type: object
+                required: [vehicleTypeId, title, passengerCapacity, luggageCapacity, offered, fits, total, includedKm, perExtraKm]
+                additionalProperties: false
+                properties:
+                  vehicleTypeId: {type: integer}
+                  title: {type: string}
+                  passengerCapacity: {type: integer}
+                  luggageCapacity: {type: integer}
+                  offered: {type: boolean, description: Whether this type can be booked with the chosen driver mode.}
+                  fits: {type: boolean, description: Whether it has enough seats.}
+                  total:
+                    description: Null when the office has to give the price.
+                    anyOf: [{$ref: '#/components/schemas/Money'}, {type: 'null'}]
+                  includedKm: {type: number}
+                  perExtraKm:
+                    anyOf: [{$ref: '#/components/schemas/Money'}, {type: 'null'}]
+            package:
+              anyOf:
+                - type: object
+                  required: [id, title, fits, total]
+                  additionalProperties: false
+                  properties:
+                    id: {type: integer}
+                    title: {type: string}
+                    fits: {type: boolean}
+                    total: {$ref: '#/components/schemas/Money'}
+                - type: 'null'
+        meta: {$ref: '#/components/schemas/Meta'}
+    ChallengeResponse:
+      type: object
+      required: [accepted, message, meta]
+      properties:
+        accepted: {const: true}
+        message: {type: string}
+        meta: {$ref: '#/components/schemas/Meta'}
+    TokensResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [accessToken, refreshToken, tokenType, expiresIn, accessExpiresAt, refreshExpiresAt, sessionId]
+          properties:
+            accessToken: {type: string, pattern: '^kba_'}
+            refreshToken: {type: string, pattern: '^kbr_'}
+            tokenType: {const: Bearer}
+            expiresIn: {type: integer}
+            accessExpiresAt: {type: string, format: date-time}
+            refreshExpiresAt: {type: string, format: date-time}
+            sessionId: {type: integer}
+        meta: {$ref: '#/components/schemas/Meta'}
+    LogoutResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [loggedOut]
+          properties:
+            loggedOut: {const: true}
+        meta: {$ref: '#/components/schemas/Meta'}
+    ProfileResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [displayName, dateOfBirth, city, state, countryCode, postalCode, kycStatus, approvalStatus, marketingConsent]
+          additionalProperties: false
+          properties:
+            displayName: {type: string}
+            dateOfBirth: {type: [string, 'null'], format: date}
+            city: {type: string}
+            state: {type: string}
+            countryCode: {type: string}
+            postalCode: {type: string}
+            kycStatus: {type: string}
+            approvalStatus: {type: string}
+            marketingConsent: {type: boolean}
+        meta: {$ref: '#/components/schemas/Meta'}
+    ProfileUpdatedResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [updated]
+          properties:
+            updated: {const: true}
+        meta: {$ref: '#/components/schemas/Meta'}
+    KycResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [documents]
+          properties:
+            documents:
+              type: array
+              items:
+                type: object
+                required: [id, document_type, masked_reference, status, created, verified_at, deleted_at]
+                additionalProperties: false
+                properties:
+                  id: {type: integer}
+                  document_type: {type: string}
+                  masked_reference: {type: string}
+                  status: {type: string}
+                  created: {type: string}
+                  verified_at: {type: [string, 'null']}
+                  deleted_at: {type: [string, 'null']}
+        meta: {$ref: '#/components/schemas/Meta'}
+    KycUploadedResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [documentId, status]
+          properties:
+            documentId: {type: integer}
+            status: {const: under_review}
+        meta: {$ref: '#/components/schemas/Meta'}
+    KycDeletedResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [deleted, deletedAt]
+          properties:
+            deleted: {const: true}
+            deletedAt: {type: string}
+        meta: {$ref: '#/components/schemas/Meta'}
+    BookingRequest:
+      type: object
+      required: [origin, departureAt]
+      properties:
+        serviceType:
+          allOf: [{$ref: '#/components/schemas/ServiceType'}]
+          default: full_day
+        origin: {type: string, minLength: 1, maxLength: 500}
+        destination: {type: string, maxLength: 500, description: 'Not needed for `hourly`, `half_day`, `full_day`, `wedding_event` and packages.'}
+        stops:
+          type: array
+          maxItems: 20
+          items: {type: string, maxLength: 200}
+        departureAt: {type: string, format: date-time}
+        returnAt: {type: [string, 'null'], format: date-time, description: 'Required for `outstation_round_trip`.'}
+        passengers: {type: integer, minimum: 1, maximum: 100, default: 1}
+        vehicleTypeId: {type: integer}
+        packageId: {type: integer, description: 'Makes this a `tour_package` booking.'}
+        driverMode:
+          allOf: [{$ref: '#/components/schemas/DriverMode'}]
+          default: with_driver
+        phone: {type: string, maxLength: 40}
+    BookingCreatedResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [reference, status, manualConfirmation]
+          additionalProperties: false
+          properties:
+            reference: {type: string}
+            status: {$ref: '#/components/schemas/BookingStatus'}
+            manualConfirmation: {const: true}
+        meta: {$ref: '#/components/schemas/Meta'}
+    BookingSummary:
+      type: object
+      required: [reference, status, paymentStatus, productType, serviceType, origin, destination, stops, departureAt, returnAt, passengers, driverMode, vehicleTypeId, packageId, total, cancellation, cancellationRequested, createdAt]
+      properties:
+        reference: {type: string}
+        status: {$ref: '#/components/schemas/BookingStatus'}
+        paymentStatus: {type: string, enum: [unpaid, paid]}
+        productType: {type: string}
+        serviceType: {type: string}
+        origin: {type: string}
+        destination: {type: string}
+        stops:
+          type: array
+          items: {type: string}
+        departureAt: {$ref: '#/components/schemas/UtcTime'}
+        returnAt:
+          anyOf: [{$ref: '#/components/schemas/UtcTime'}, {type: 'null'}]
+        passengers: {type: integer}
+        driverMode: {$ref: '#/components/schemas/DriverMode'}
+        vehicleTypeId: {type: [integer, 'null']}
+        packageId: {type: [integer, 'null']}
+        total:
+          description: Null until the office sets a price.
+          anyOf: [{$ref: '#/components/schemas/Money'}, {type: 'null'}]
+        cancellation:
+          type: string
+          enum: [cancel, request, none]
+          description: What the cancel call would do now.
+        cancellationRequested: {type: boolean}
+        createdAt: {$ref: '#/components/schemas/UtcTime'}
+    Booking:
+      unevaluatedProperties: false
+      allOf:
+        - $ref: '#/components/schemas/BookingSummary'
+        - type: object
+          required: [payable, onlinePayment, quote, payments, vehicle, driver]
+          properties:
+            payable: {type: boolean, description: The office waits for a payment and the price is still valid.}
+            onlinePayment: {type: boolean, description: The payment routes can be used now.}
+            quote:
+              anyOf: [{$ref: '#/components/schemas/Quote'}, {type: 'null'}]
+            payments:
+              type: array
+              items:
+                type: object
+                required: [method, reference, total, receivedAt]
+                additionalProperties: false
+                properties:
+                  method: {type: string, enum: [online, direct]}
+                  reference: {type: string}
+                  total: {$ref: '#/components/schemas/Money'}
+                  receivedAt: {$ref: '#/components/schemas/UtcTime'}
+            vehicle:
+              anyOf: [{$ref: '#/components/schemas/AssignedVehicle'}, {type: 'null'}]
+            driver:
+              anyOf:
+                - type: object
+                  required: [name, phone]
+                  additionalProperties: false
+                  properties:
+                    name: {type: string}
+                    phone: {type: string}
+                - type: 'null'
+            product_type: {type: string, deprecated: true}
+            service_type: {type: string, deprecated: true}
+            origin_text: {type: string, deprecated: true}
+            destination_text: {type: string, deprecated: true}
+            departure_at: {type: string, deprecated: true, description: UTC without an offset.}
+            return_at: {type: [string, 'null'], deprecated: true}
+            payment_status: {type: string, deprecated: true}
+            total_amount: {type: string, deprecated: true}
+            currency: {type: string, deprecated: true}
+    AssignedVehicle:
+      type: object
+      required: [name, registrationNumber]
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        registrationNumber: {type: string}
+    Quote:
+      type: object
+      required: [lines, days, includedKm, total, expiresAt, payable]
+      additionalProperties: false
+      properties:
+        lines:
+          type: array
+          items:
+            type: object
+            required: [code, total]
+            additionalProperties: false
+            properties:
+              code: {type: string, enum: [base_fare, distance, driver_allowance, tolls, discount, tax]}
+              total: {$ref: '#/components/schemas/Money'}
+        days: {type: [integer, 'null']}
+        includedKm: {type: [number, 'null']}
+        total: {$ref: '#/components/schemas/Money'}
+        expiresAt: {$ref: '#/components/schemas/UtcTime'}
+        payable: {type: boolean}
+    BookingsResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items:
+            allOf: [{$ref: '#/components/schemas/BookingSummary'}]
+            unevaluatedProperties: false
+        meta:
+          allOf:
+            - $ref: '#/components/schemas/Meta'
+            - type: object
+              required: [pagination]
+              properties:
+                pagination:
+                  type: object
+                  required: [limit, count, nextCursor]
+                  properties:
+                    limit: {type: integer}
+                    count: {type: integer}
+                    nextCursor: {type: [string, 'null'], description: Null on the last page.}
+    BookingResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data: {$ref: '#/components/schemas/Booking'}
+        meta: {$ref: '#/components/schemas/Meta'}
+    QuoteResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data: {$ref: '#/components/schemas/Quote'}
+        meta: {$ref: '#/components/schemas/Meta'}
+    PaymentOrderResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [keyId, orderId, amount, currency, bookingReference]
+          additionalProperties: false
+          properties:
+            keyId: {type: string}
+            orderId: {type: string}
+            amount: {type: integer}
+            currency: {type: string}
+            bookingReference: {type: string}
+        meta: {$ref: '#/components/schemas/Meta'}
+    PaymentVerifiedResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [verified, bookingStatus]
+          properties:
+            verified: {const: true}
+            bookingStatus: {$ref: '#/components/schemas/BookingStatus'}
+        meta: {$ref: '#/components/schemas/Meta'}
+    WebhookResponse:
+      type: object
+      required: [accepted, meta]
+      properties:
+        accepted: {const: true}
+        duplicate: {const: true}
+        meta: {$ref: '#/components/schemas/Meta'}
+    DriverTrip:
+      type: object
+      required: [reference, status, customerName, customerPhone, origin, destination, stops, departureAt, returnAt, passengers, vehicle, startableFrom, action, problem]
+      additionalProperties: false
+      properties:
+        reference: {type: string}
+        status: {type: string, enum: [allocated, in_progress, completed]}
+        customerName: {type: string}
+        customerPhone: {type: [string, 'null'], description: Null after the trip.}
+        origin: {type: string}
+        destination: {type: string}
+        stops:
+          type: array
+          items: {type: string}
+        departureAt: {$ref: '#/components/schemas/UtcTime'}
+        returnAt:
+          anyOf: [{$ref: '#/components/schemas/UtcTime'}, {type: 'null'}]
+        passengers: {type: integer}
+        vehicle:
+          anyOf: [{$ref: '#/components/schemas/AssignedVehicle'}, {type: 'null'}]
+        startableFrom: {$ref: '#/components/schemas/UtcTime'}
+        action: {type: string, enum: [start, complete, none], description: What the driver can do now.}
+        problem: {type: [string, 'null'], description: Why the trip cannot be started now.}
+    DriverTripsResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: {$ref: '#/components/schemas/DriverTrip'}
+        meta: {$ref: '#/components/schemas/Meta'}
+    DriverTripResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data: {$ref: '#/components/schemas/DriverTrip'}
+        meta: {$ref: '#/components/schemas/Meta'}

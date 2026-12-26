@@ -53,6 +53,12 @@ final class BookingRepository
         return $this->db->setQuery('SELECT * FROM ' . $this->db->quoteName('#__kaar_bookings') . ' WHERE reference = ' . $this->db->quote($reference))->loadAssoc() ?: null;
     }
 
+    /** @return array<string, mixed>|null */
+    public function findByRequestKey(string $hash): ?array
+    {
+        return $this->db->setQuery('SELECT * FROM ' . $this->db->quoteName('#__kaar_bookings') . ' WHERE request_key = ' . $this->db->quote($hash))->loadAssoc() ?: null;
+    }
+
     /**
      * Must be called inside transactional().
      *

@@ -182,7 +182,8 @@ CREATE TABLE IF NOT EXISTS `#__kaar_bookings` (
   `payment_status` varchar(32) NOT NULL DEFAULT 'unpaid', `pricing_snapshot` longtext, `total_amount` decimal(14,2) NOT NULL DEFAULT 0,
   `currency` char(3) NOT NULL DEFAULT 'INR', `access_nonce` char(32) DEFAULT NULL, `admin_notes` text, `attention_code` varchar(64) DEFAULT NULL, `attention_details` text, `created_by` int unsigned NOT NULL DEFAULT 0,
   `created` datetime NOT NULL, `modified_by` int unsigned NOT NULL DEFAULT 0, `modified` datetime DEFAULT NULL, `version` int unsigned NOT NULL DEFAULT 1,
-  PRIMARY KEY (`id`), UNIQUE KEY `idx_kaar_booking_reference` (`reference`),
+  `request_key` char(64) DEFAULT NULL, `request_hash` char(64) DEFAULT NULL,
+  PRIMARY KEY (`id`), UNIQUE KEY `idx_kaar_booking_reference` (`reference`), UNIQUE KEY `idx_kaar_booking_request` (`request_key`),
   KEY `idx_kaar_booking_queue` (`status`,`departure_at`), KEY `idx_kaar_booking_customer` (`customer_id`,`created`), KEY `idx_kaar_booking_creator` (`created_by`,`departure_at`), KEY `idx_kaar_booking_departure` (`departure_at`), KEY `idx_kaar_booking_package` (`package_id`,`departure_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
 
@@ -215,7 +216,7 @@ CREATE TABLE IF NOT EXISTS `#__kaar_payments` (
 CREATE TABLE IF NOT EXISTS `#__kaar_webhook_events` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT, `provider` varchar(64) NOT NULL, `event_id` varchar(190) NOT NULL,
   `event_type` varchar(100) NOT NULL, `payload_hash` char(64) NOT NULL, `status` varchar(32) NOT NULL DEFAULT 'received',
-  `processed_at` datetime DEFAULT NULL, `created` datetime NOT NULL,
+  `processed_at` datetime DEFAULT NULL, `created` datetime NOT NULL, `claimed_at` datetime DEFAULT NULL,
   PRIMARY KEY (`id`), UNIQUE KEY `idx_kaar_webhook_provider_event` (`provider`,`event_id`), KEY `idx_kaar_webhook_status` (`status`,`created`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
 
@@ -276,4 +277,9 @@ CREATE TABLE IF NOT EXISTS `#__kaar_price_plans` (
   `state` tinyint NOT NULL DEFAULT 1, `created` datetime NOT NULL, `modified` datetime DEFAULT NULL,
   `checked_out` int unsigned DEFAULT NULL, `checked_out_time` datetime DEFAULT NULL,
   PRIMARY KEY (`id`), KEY `idx_kaar_price_plan_match` (`vehicle_type_id`,`service_type`,`state`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__kaar_rate_limits` (
+  `bucket` char(64) NOT NULL, `hits` int unsigned NOT NULL DEFAULT 0, `expires_at` datetime NOT NULL,
+  PRIMARY KEY (`bucket`), KEY `idx_kaar_rate_limit_expiry` (`expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;

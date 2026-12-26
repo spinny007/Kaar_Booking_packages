@@ -11,6 +11,8 @@ use Joomla\Registry\Registry;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Notification\BookingNotifier;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\BookingAccess;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\BookingReference;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\IdempotencyKey;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\TooManyRequests;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\TripTime;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\ValidationException;
 use KaarBooking\Component\KaarBooking\Administrator\Infrastructure\Persistence\BookingRepository;
@@ -31,10 +33,46 @@ final class RequestBooking
     }
 
     /**
+     * With a key, repeating the same request returns the booking of the first one, even when both arrive together.
+     *
      * @param array<string, mixed> $input
      * @return array<string, mixed>
      */
-    public function execute(array $input, string $source, int $actorId): array
+    public function execute(array $input, string $source, int $actorId, ?IdempotencyKey $key = null): array
+    {
+        // Looked up before the rules run, because a repeated request may break a rule by now, such as a passed departure.
+        $existing = $this->byKey($key);
+
+        if ($existing) {
+            return $existing;
+        }
+
+        try {
+            return $this->create($input, $source, $actorId, $key);
+        } catch (\Throwable $error) {
+            // The same request arrived a moment earlier: the database refuses a second booking with this key,
+            // and rules such as the hourly limit already count the first one. The first booking is the answer.
+            return $this->byKey($key) ?? throw $error;
+        }
+    }
+
+    /** @return array<string, mixed>|null */
+    private function byKey(?IdempotencyKey $key): ?array
+    {
+        $booking = $key ? $this->bookings->findByRequestKey($key->hash) : null;
+
+        if ($booking) {
+            $key->assertSameRequest($booking);
+        }
+
+        return $booking;
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    private function create(array $input, string $source, int $actorId, ?IdempotencyKey $key): array
     {
         $text = static fn (string $key, int $length): string => mb_substr(trim(is_scalar($input[$key] ?? null) ? (string) $input[$key] : ''), 0, $length);
         $isPhone = $source === 'phone';
@@ -131,7 +169,7 @@ final class RequestBooking
             is_array($input['stops'] ?? null) ? $input['stops'] : []
         ))), 0, 20);
 
-        $booking = $this->bookings->transactional(function () use ($now, $source, $package, $service, $actorId, $isPhone, $name, $email, $phone, $typeId, $origin, $destination, $stops, $departure, $return, $passengers, $driverMode, $text): array {
+        $booking = $this->bookings->transactional(function () use ($now, $source, $package, $service, $actorId, $isPhone, $name, $email, $phone, $typeId, $origin, $destination, $stops, $departure, $return, $passengers, $driverMode, $text, $key): array {
             $booking = $this->bookings->insert([
                 'reference' => BookingReference::generate($now),
                 'source' => $source,
@@ -162,6 +200,8 @@ final class RequestBooking
                 'created' => $now->format(TripTime::SQL),
                 'modified_by' => 0,
                 'version' => 1,
+                'request_key' => $key?->hash,
+                'request_hash' => $key?->requestHash,
             ]);
             $this->notifier->queue($booking, 'booking.requested', 'customer');
 
@@ -229,7 +269,7 @@ final class RequestBooking
         )->loadResult();
 
         if ($recent >= self::MAX_REQUESTS_PER_HOUR) {
-            throw new ValidationException('customer_email', 'Too many requests from this address. Try again in an hour or call us.');
+            throw new TooManyRequests('customer_email', 'Too many requests from this address. Try again in an hour or call us.', 3600);
         }
     }
 

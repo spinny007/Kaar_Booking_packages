@@ -1,6 +1,6 @@
 # Kaar Booking restructure plan
 
-Date: 25 December 2026. Status: approved. Phase 1 is built in 0.10.0 on the branch `restructure/phase-1`; see `RELEASE_0.10.0.md`. Phase 2 is built in 0.11.0 on the branch `restructure/phase-2`; see `RELEASE_0.11.0.md`. Based on the 0.9.2 working tree.
+Date: 25 December 2026. Status: approved. Phase 1 is built in 0.10.0 on the branch `restructure/phase-1`; see `RELEASE_0.10.0.md`. Phase 2 is built in 0.11.0 on the branch `restructure/phase-2`; see `RELEASE_0.11.0.md`. Phase 3 is built in 0.12.0 on the branch `restructure/phase-3`; see `RELEASE_0.12.0.md`. Based on the 0.9.2 working tree.
 
 UI prototype: https://claude.ai/artifact/AAGhdKHPSZmcswKz9gvdXc (private to its owner until shared)
 
@@ -119,7 +119,7 @@ All go in new update files; released files are not edited.
 - Versioned quotes with line items and an expiry
 - Amount paid and balance on bookings
 - An access key on each booking, used to sign the customer's link. This replaced stored access tokens: a signed link expires and can be cancelled without another table
-- Idempotency keys with a request hash and stored response
+- An idempotency key and request hash on each booking. This replaced a separate table of stored responses: the booking and its key are saved together, so a crash between the two cannot create a second booking
 
 ## API v1
 

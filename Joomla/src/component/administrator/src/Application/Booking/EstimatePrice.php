@@ -64,6 +64,17 @@ final class EstimatePrice
         return $this->calculator->calculate($inputs)['totalMinor'];
     }
 
+    /** @return array<string, mixed>|null A package that can be booked now */
+    public function publishedPackage(int $id): ?array
+    {
+        $now = $this->db->quote(gmdate(TripTime::SQL));
+
+        return $this->db->setQuery(
+            'SELECT id, title, base_price, booking_mode, currency, capacity FROM #__kaar_packages WHERE state = 1 AND id = ' . $id
+            . ' AND (sale_start IS NULL OR sale_start <= ' . $now . ') AND (sale_end IS NULL OR sale_end >= ' . $now . ')'
+        )->loadAssoc() ?: null;
+    }
+
     /** Unfinished or impossible dates count as one day; the form explains them when it is sent. */
     private function days(string $departure, string $return): int
     {

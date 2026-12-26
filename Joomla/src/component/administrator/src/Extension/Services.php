@@ -18,6 +18,7 @@ use Joomla\Registry\Registry;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Booking\AssignBooking;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Booking\CancelByCustomer;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Booking\ChangeBookingStatus;
+use KaarBooking\Component\KaarBooking\Administrator\Application\Booking\DriverTrips;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Booking\EstimatePrice;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Booking\QuoteBooking;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Booking\RequestBooking;
@@ -27,7 +28,9 @@ use KaarBooking\Component\KaarBooking\Administrator\Application\Fleet\FleetReadi
 use KaarBooking\Component\KaarBooking\Administrator\Application\Notification\BookingNotifier;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Notification\TripLink;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Payment\PaymentService;
+use KaarBooking\Component\KaarBooking\Administrator\Application\Payment\ReceiveWebhook;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Security\ApiSessionAuthenticator;
+use KaarBooking\Component\KaarBooking\Administrator\Application\Security\RateLimiter;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\AllocationPolicy;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\BookingAccess;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\Schedule;
@@ -154,6 +157,21 @@ final class Services
     public function apiSessions(): ApiSessionAuthenticator
     {
         return new ApiSessionAuthenticator($this->db(), $this->container->get(UserFactoryInterface::class));
+    }
+
+    public function webhook(): ReceiveWebhook
+    {
+        return new ReceiveWebhook($this->db(), $this->payments());
+    }
+
+    public function driverTrips(): DriverTrips
+    {
+        return new DriverTrips($this->db(), $this->status());
+    }
+
+    public function rateLimiter(): RateLimiter
+    {
+        return new RateLimiter($this->db(), (string) $this->app()->get('secret'));
     }
 
     private function app(): CMSApplicationInterface

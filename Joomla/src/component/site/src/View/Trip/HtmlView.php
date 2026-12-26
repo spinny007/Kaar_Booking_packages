@@ -79,18 +79,10 @@ final class HtmlView extends BaseHtmlView
             $this->manual = $this->manualPayment($services->params());
         }
 
-        $this->payments = $services->db()->setQuery(
-            "SELECT provider, provider_payment_id, amount, currency, verified_at FROM #__kaar_payments WHERE status = 'captured' AND booking_id = " . $id . ' ORDER BY id'
-        )->loadAssocList() ?: [];
+        $this->payments = $services->customerBookings()->payments($id);
         $assets->useScript('com_kaarbooking.booking');
 
-        if (in_array($this->booking['status'], ['allocated', 'in_progress', 'completed'], true)) {
-            $resources = $services->bookings()->resources($id);
-            $db = $services->db();
-            $this->vehicle = $db->setQuery('SELECT registration_number, make, model FROM #__kaar_vehicles WHERE id = ' . ($resources['vehicle'] ?? 0))->loadAssoc() ?: null;
-            $this->driver = $db->setQuery('SELECT display_name, phone FROM #__kaar_drivers WHERE id = ' . ($resources['driver'] ?? 0))->loadAssoc() ?: null;
-        }
-
+        ['vehicle' => $this->vehicle, 'driver' => $this->driver] = $services->customerBookings()->assignment($this->booking);
         $order = (array) $app->getUserState('com_kaarbooking.trip.razorpay', []);
 
         if ($this->payable && ($order['bookingReference'] ?? '') === $this->booking['reference']) {

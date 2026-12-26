@@ -178,7 +178,7 @@ $phoneId = (int) $value('SELECT MAX(id) FROM #__kaar_bookings');
 $act($phoneId, 'quote', ['price' => ['baseFare' => 6000, 'days' => 1, 'taxPercent' => 5], 'valid_hours' => 24]);
 $mailed('ravi@example.test', 'Your price for', '₹6,300.00');
 $see('UPI payment', $act($phoneId, 'recordPayment', ['payment_reference' => 'UPI-4242']), 'payment was recorded');
-$mailed('ravi@example.test', 'We received your payment');
+$see('receipt shows the UPI payment', (new Browser($site))->get($link($mailed('ravi@example.test', 'We received your payment'))), 'UPI-4242', '₹6,300.00');
 $see('vehicle already on a trip is refused', $act($phoneId, 'assign', ['vehicle_id' => 2, 'driver_id' => 1]), 'Confirm and assign');
 $check('  no double booking', $value('SELECT COUNT(*) FROM #__kaar_booking_resources WHERE booking_id = ' . $phoneId) === '0');
 $see('assign', $act($phoneId, 'assign', ['vehicle_id' => 1, 'driver_id' => 1]), 'confirmed and assigned');

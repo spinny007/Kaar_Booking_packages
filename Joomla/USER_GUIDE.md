@@ -1,4 +1,4 @@
-# Kaar Booking 0.11 user guide
+# Kaar Booking 0.12 user guide
 
 This guide takes you from an empty installation to a completed trip. Open Kaar Booking from **Components → Kaar Booking**.
 

@@ -82,6 +82,11 @@ final class KaarBooking extends CMSPlugin implements SubscriberInterface
             ->where($db->quoteName('available_at') . ' <= ' . $db->quote($now));
         $db->setQuery($query)->execute();
 
+        // Where a driver has been is personal, so it is kept only as long as the option allows.
+        $days = max(1, min(365, (int) ComponentHelper::getParams('com_kaarbooking')->get('api_location_retention_days', 30)));
+        $db->setQuery('DELETE FROM #__kaar_driver_locations WHERE recorded_at < ' . $db->quote(Factory::getDate('-' . $days . ' days')->toSql()))->execute();
+        $db->setQuery('DELETE FROM #__kaar_rate_limits WHERE expires_at < ' . $db->quote($now))->execute();
+
         return Status::OK;
     }
 }

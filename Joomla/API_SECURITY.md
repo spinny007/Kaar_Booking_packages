@@ -37,12 +37,15 @@ The initial authentication design was reviewed against the local Rudra Pro Schoo
 
 Authentication only establishes the Joomla user. Every controller must still enforce role/capability and object ownership. Customer identifiers, driver identifiers, booking ownership, and KYC access are derived from the authenticated identity rather than accepted from request bodies.
 
-Public auth routes return generic OTP responses to reduce email enumeration. Apply an API gateway rate limit by hashed email, IP/device signals, route group, and authenticated user. Rate-limit storage failures should fail closed for OTP and token issuance.
+Public auth routes return generic OTP responses to reduce email enumeration.
+
+Requests are counted per minute in `#__kaar_rate_limits`: per user when signed in, otherwise per address, and code checks also per email address. The table holds keyed hashes, never addresses. When it cannot be written the request fails, so sign-in is never open without a limit.
+
+Joomla decides the visitor's address. Behind a proxy, switch on **Behind Load Balancer** in Global Configuration, and only then, because the setting trusts a header that visitors could otherwise forge.
 
 ## Remaining production work
 
 - Configure the email provider and test deliverability.
-- Add an API gate with durable rate-limit storage and trusted-proxy handling.
 - Add session/device list and revoke endpoints.
 - Add push-token registration bound to a session.
 - Define incident-driven family/user revocation and security-event notifications.

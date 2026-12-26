@@ -100,6 +100,19 @@ final class PaymentService
         $this->recordCapture($orderId, $paymentId, (int) ($remote['amount'] ?? 0), (string) ($remote['currency'] ?? ''), $actorId);
     }
 
+    /** Empty when the order is not known. */
+    public function bookingReference(string $orderId): string
+    {
+        $payment = $this->paymentByOrder($orderId);
+
+        return $payment ? (string) ($this->bookings->find((int) $payment['booking_id'])['reference'] ?? '') : '';
+    }
+
+    public function knowsOrder(string $orderId): bool
+    {
+        return $this->paymentByOrder($orderId) !== null;
+    }
+
     /** Safe to call any number of times for the same payment, in any order. */
     public function recordCapture(string $orderId, string $paymentId, int $minorAmount, string $currency, int $actorId = 0): void
     {

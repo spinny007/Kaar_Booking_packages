@@ -4,7 +4,7 @@
 
 - Joomla package, manifest, schema, privacy and PHP syntax checks: `verify.ps1 -PhpPath <php.exe>`
 - PHP domain unit tests: `php vendor/bin/phpunit --configuration phpunit.xml.dist`
-- End-to-end booking journeys: `php tests/E2e/phase1.php`, then `php tests/E2e/phase2.php` (setup below)
+- End-to-end booking journeys: `php tests/E2e/phase1.php`, then `phase2.php` and `phase3.php` (setup below)
 - Accessibility and keyboard-only journeys in a real browser: `node tests/E2e/accessibility.mjs` (setup below)
 - Flutter static analysis: `flutter analyze`
 - Flutter authentication/API tests: `flutter test`
@@ -23,7 +23,8 @@ Development dependencies are locked by `Joomla/composer.lock` and `Android/pubsp
 2. Set the variables below in the shell that starts both PHP servers and the test.
 3. Start `php -S 127.0.0.1:8099 -t <joomla folder>` and `php -S 127.0.0.1:8098 tests/E2e/razorpay-stub.php`.
 4. Run `php tests/E2e/phase1.php`, then `php tests/E2e/phase2.php`. The second one continues on the same site: estimates, My bookings, receipt, cancellation, calendar, limited permissions, and the same number of queries for a short and a long list.
-5. Run `node tests/E2e/accessibility.mjs website` and `node tests/E2e/accessibility.mjs administrator`. They may run at the same time. Each screen is checked with axe-core against WCAG 2.2 A and AA in light mode, dark mode and at 360 pixels. A booking and a quote are then completed without a mouse. Automated checks do not replace a test with a screen reader.
+5. Run `php tests/E2e/phase3.php` on the site as phase 1 left it. It needs the Composer development packages. Every API response is compared with `openapi.yaml`, and every described operation must succeed at least once. To send requests at the same moment, start a second PHP server for the same site and set `KAAR_E2E_URLS_TOGETHER`; without it those checks are skipped and the test says so.
+6. Run `node tests/E2e/accessibility.mjs website` and `node tests/E2e/accessibility.mjs administrator`. They may run at the same time. Each screen is checked with axe-core against WCAG 2.2 A and AA in light mode, dark mode and at 360 pixels. A booking and a quote are then completed without a mouse. Automated checks do not replace a test with a screen reader.
 
 | Variable | Example |
 |---|---|
@@ -33,6 +34,7 @@ Development dependencies are locked by `Joomla/composer.lock` and `Android/pubsp
 | `KAAR_E2E_ADMIN_USER`, `KAAR_E2E_ADMIN_PASSWORD` | a Super User of the test site |
 | `KAAR_E2E_MAILPIT` | `http://127.0.0.1:8025` |
 | `KAAR_E2E_RAZORPAY_KEY_ID` | `rzp_test_stub` |
+| `KAAR_E2E_URLS_TOGETHER` | `http://127.0.0.1:8099,http://127.0.0.1:8096` |
 | `KAAR_E2E_AXE` | full path of `axe.min.js` from the npm package `axe-core` |
 | `KAAR_E2E_BROWSER` | full path of Edge or Chrome |
 | `KAAR_RAZORPAY_API_BASE` | `http://127.0.0.1:8098/` |

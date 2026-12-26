@@ -41,7 +41,7 @@
         <field name="api_booking_enabled" type="radio" default="1" label="COM_KAARBOOKING_CONFIG_API_BOOKING"><option value="1">JYES</option><option value="0">JNO</option></field>
         <field name="api_realtime_enabled" type="radio" default="0" label="COM_KAARBOOKING_CONFIG_API_REALTIME"><option value="1">JYES</option><option value="0">JNO</option></field>
         <field name="api_kyc_enabled" type="radio" default="1" label="COM_KAARBOOKING_CONFIG_API_KYC"><option value="1">JYES</option><option value="0">JNO</option></field>
-        <field name="api_rate_limit_per_minute" type="number" default="60" min="10" max="600" label="COM_KAARBOOKING_CONFIG_API_RATE_LIMIT" />
+        <field name="api_rate_limit_per_minute" type="number" default="60" min="10" max="600" label="COM_KAARBOOKING_CONFIG_API_RATE_LIMIT" description="COM_KAARBOOKING_CONFIG_API_RATE_LIMIT_DESC" />
         <field name="api_location_retention_days" type="number" default="30" min="1" max="365" label="COM_KAARBOOKING_CONFIG_LOCATION_RETENTION" />
         <field name="driver_location_interval_seconds" type="number" default="120" min="15" max="600" step="15" label="COM_KAARBOOKING_CONFIG_LOCATION_INTERVAL" description="COM_KAARBOOKING_CONFIG_LOCATION_INTERVAL_DESC" />
         <field name="api_otp_minutes" type="number" default="10" min="3" max="20" label="COM_KAARBOOKING_CONFIG_OTP_MINUTES" />

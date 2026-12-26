@@ -5,7 +5,7 @@
  * The argument "money" checks payments, refunds and invoices on the site that phase4.php has filled.
  * See TEST_PLAN.md for the settings.
  */
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,17 +19,50 @@ const port = 9300 + (process.pid % 500);
 const browser = spawn(need('KAAR_E2E_BROWSER'), ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', 'about:blank']);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-let target;
-for (let i = 0; i < 60 && !target; i++) {
-  await wait(250);
-  target = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((list) => list.find((t) => t.type === 'page')).catch(() => null);
-}
-const socket = new WebSocket(target.webSocketDebuggerUrl);
-await new Promise((resolve) => { socket.onopen = resolve; });
+let failure;
+browser.on('error', (error) => { failure = error; });
+
+let socket;
+const connect = async (url) => {
+  const connection = new WebSocket(url);
+  await new Promise((resolve, reject) => { connection.onopen = resolve; connection.onerror = () => reject(new Error('The browser did not accept a connection.')); });
+  return connection;
+};
+const start = async () => {
+  let target;
+  for (let i = 0; i < 60 && !target && !failure; i++) {
+    await wait(250);
+    target = await fetch(`http://127.0.0.1:${port}/json`).then((r) => r.json()).then((list) => list.find((t) => t.type === 'page')).catch(() => null);
+  }
+  if (!target) throw failure ?? new Error('The browser did not start.');
+  socket = await connect(target.webSocketDebuggerUrl);
+  socket.onmessage = receive;
+};
+// Ending the first process leaves the others running on Windows, so the browser is asked to close itself.
+const stop = async () => {
+  try {
+    const { webSocketDebuggerUrl } = await fetch(`http://127.0.0.1:${port}/json/version`, { signal: AbortSignal.timeout(3000) }).then((r) => r.json());
+    const main = await connect(webSocketDebuggerUrl);
+    const closed = new Promise((resolve) => { main.onclose = resolve; });
+    main.send(JSON.stringify({ id: 1, method: 'Browser.close' }));
+    await Promise.race([closed, wait(5000)]);
+  } catch { /* it did not start, or it is already closed */ }
+  for (let i = 0; i < 20 && browser.pid && browser.exitCode === null && browser.signalCode === null; i++) await wait(100);
+  if (browser.pid && browser.exitCode === null && browser.signalCode === null) {
+    if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(browser.pid), '/T', '/F']);
+    else browser.kill('SIGKILL');
+  }
+  for (let i = 0; i < 20; i++) {
+    try { return rmSync(profile, { recursive: true, force: true }); } catch { await wait(250); } // Files are freed a moment after the browser closes.
+  }
+  console.warn(`Could not delete ${profile}. Is a browser still running?`);
+};
+process.once('SIGINT', () => stop().finally(() => process.exit(130)));
+
 let id = 0;
 const pending = new Map();
 const loaded = [];
-socket.onmessage = ({ data }) => {
+const receive = ({ data }) => {
   const message = JSON.parse(data);
   if (message.method === 'Page.loadEventFired') loaded.splice(0).forEach((resolve) => resolve());
   pending.get(message.id)?.(message);
@@ -120,6 +153,7 @@ const signIn = (form, name, password) => load(() => run(`(() => { const form = d
 const text = () => run('document.body.innerText');
 
 try {
+  await start();
   await send('Page.enable');
   const front = `${site}/index.php?option=com_kaarbooking&view=`;
   const back = `${site}/administrator/index.php?option=com_kaarbooking&view=`;
@@ -231,10 +265,7 @@ try {
     check('Enter opens a menu of rare actions', await run('document.activeElement.parentElement.open'));
   }
 } finally {
-  socket.close();
-  browser.kill();
-  await wait(500);
-  try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* the browser may still hold a file */ }
+  await stop();
 }
 
 console.log(problems.length ? `\n${problems.length} of ${checks} checks failed.` : `\nAll ${checks} checks passed.`);

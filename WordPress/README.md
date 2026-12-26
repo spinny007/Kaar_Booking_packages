@@ -4,7 +4,7 @@ A WordPress plugin that shows the booking form and tour packages of a Joomla sit
 
 ## Set it up
 
-1. Copy the folder `kaar-booking` to `wp-content/plugins` and activate the plugin.
+1. Open **Plugins → Add New Plugin → Upload Plugin**, choose `plg_wordpress_kaar_booking_1.0.0.zip` and activate the plugin. To update, upload the new zip the same way and choose **Replace current with uploaded**.
 2. Open **Settings → Kaar Booking** and enter the address of the Joomla site, for example `https://example.com`. The page then says whether that site answers.
 3. Put a shortcode on a page:
 

@@ -138,6 +138,20 @@ if (-not $SkipBuild) {
     }
 }
 
+$wpPackage = Join-Path $root 'build\plg_wordpress_kaar_booking_1.0.0.zip'
+if (-not $SkipBuild) {
+    Require-Path $wpPackage
+    if (Test-Path -LiteralPath $wpPackage) {
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $archive = [IO.Compression.ZipFile]::OpenRead($wpPackage)
+        try {
+            $names = @($archive.Entries | ForEach-Object FullName)
+            if ('kaar-booking/kaar-booking.php' -notin $names) { $errors.Add('WordPress package must contain kaar-booking/kaar-booking.php.') }
+            if ($names | Where-Object { $_ -notmatch '^kaar-booking/' }) { $errors.Add('Every file of the WordPress package must be in the folder kaar-booking, or an update installs a second plugin.') }
+        } finally { $archive.Dispose() }
+    }
+}
+
 $vendorPhpunit = Join-Path $root 'vendor\bin\phpunit.bat'
 if ($phpCommand -and (Test-Path -LiteralPath $vendorPhpunit)) { & $vendorPhpunit --configuration (Join-Path $root 'phpunit.xml.dist'); if ($LASTEXITCODE -ne 0) { $errors.Add('PHPUnit failed.') } }
 elseif ($phpCommand) { $warnings.Add('PHPUnit dependencies are not installed; run composer install in Joomla/.') }

@@ -47,7 +47,11 @@ try {
     New-PortableZip $packageStage $packageZip
 
     $wpZip = Join-Path $OutputDirectory 'plg_wordpress_kaar_booking_1.0.0.zip'
-    New-PortableZip (Join-Path (Split-Path $PSScriptRoot -Parent) 'WordPress\kaar-booking') $wpZip
+    # WordPress names the plugin folder after the folder in the zip. Without one it uses the file name, and every version becomes a second plugin.
+    $wpStage = Join-Path $staging 'wordpress'
+    New-Item -ItemType Directory -Path $wpStage -Force | Out-Null
+    Copy-Item -LiteralPath (Join-Path (Split-Path $PSScriptRoot -Parent) 'WordPress\kaar-booking') -Destination $wpStage -Recurse
+    New-PortableZip $wpStage $wpZip
     Get-Item -LiteralPath $packageZip, $wpZip | Select-Object FullName, Length, LastWriteTime
 }
 finally {

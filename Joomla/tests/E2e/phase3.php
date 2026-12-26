@@ -350,7 +350,9 @@ $api('codes for one address cannot be guessed on', 429, 'POST', '/auth/verify', 
 echo "End\n";
 $api('sign out', 200, 'POST', '/auth/logout', '', $leena);
 $api('  ends the session', 401, 'GET', '/bookings', '', $leena, 'authentication_required');
-$check('every described operation succeeded at least once', $contract->untested() === [], implode("\n", $contract->untested()));
+// phase4.php covers invoices.
+$untested = array_diff($contract->untested(), ['GET /bookings/{reference}/invoice']);
+$check('every described operation succeeded at least once', $untested === [], implode("\n", $untested));
 $check('no message is stuck', $value("SELECT COUNT(*) FROM #__kaar_notifications WHERE status NOT IN ('sent', 'skipped')") === '0', print_r($sql("SELECT event_type, status, last_error FROM #__kaar_notifications WHERE status NOT IN ('sent', 'skipped')"), true));
 $option('api_rate_limit_per_minute', 60);
 

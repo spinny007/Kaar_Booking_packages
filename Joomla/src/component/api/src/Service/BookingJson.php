@@ -8,6 +8,7 @@ defined('_JEXEC') or die;
 
 use KaarBooking\Component\KaarBooking\Administrator\Application\Booking\CancelByCustomer;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\DriverTripPolicy;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Payment\Balance;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Pricing\Money;
 
 /** The public shape of bookings. Columns are named one by one, so a new column never appears in the API by accident. */
@@ -25,7 +26,8 @@ final class BookingJson
      */
     public static function summary(array $booking, string $nowUtc): array
     {
-        $total = Money::toMinor((string) $booking['total_amount']);
+        $balance = Balance::of($booking);
+        $currency = (string) $booking['currency'];
 
         return [
             'reference' => (string) $booking['reference'],
@@ -43,7 +45,10 @@ final class BookingJson
             'vehicleTypeId' => (int) $booking['vehicle_type_id'] ?: null,
             'packageId' => (int) $booking['package_id'] ?: null,
             // Zero means that the office has not set a price yet, not that the trip is free.
-            'total' => $total > 0 ? self::money($total, (string) $booking['currency']) : null,
+            'total' => $balance->total > 0 ? self::money($balance->price(), $currency) : null,
+            // Payments minus refunds, and what the customer still has to pay for this trip.
+            'paid' => self::money($balance->kept(), $currency),
+            'balance' => $balance->total > 0 ? self::money(Balance::collects((string) $booking['status']) ? $balance->due() : 0, $currency) : null,
             'cancellation' => CancelByCustomer::option($booking, $nowUtc) ?: 'none',
             'cancellationRequested' => $booking['attention_code'] === CancelByCustomer::REQUESTED,
             'createdAt' => ApiTime::out($booking['created']),
@@ -55,16 +60,20 @@ final class BookingJson
      * @param array<string, mixed>|null $quote
      * @param array{vehicle: array<string, mixed>|null, driver: array<string, mixed>|null} $assignment
      * @param list<array<string, mixed>> $payments
+     * @param list<array<string, mixed>> $refunds
+     * @param array<string, mixed>|null $invoice
      * @return array<string, mixed>
      */
-    public static function detail(array $booking, ?array $quote, array $assignment, array $payments, bool $online, string $nowUtc): array
+    public static function detail(array $booking, ?array $quote, array $assignment, array $payments, array $refunds, ?array $invoice, bool $online, string $nowUtc): array
     {
-        $payable = self::payable($booking, $quote, $nowUtc);
+        $choices = Balance::choices($booking, $quote, $nowUtc);
+        $payable = $choices !== [];
         ['vehicle' => $vehicle, 'driver' => $driver] = $assignment;
 
         return self::summary($booking, $nowUtc) + [
             'payable' => $payable,
             'onlinePayment' => $payable && $online,
+            'paymentChoices' => array_map(static fn (string $code, int $minor): array => ['code' => $code, 'total' => self::money($minor, (string) $booking['currency'])], array_keys($choices), $choices),
             'quote' => $quote ? self::quote($booking, $quote, $nowUtc) : null,
             'payments' => array_map(static fn (array $payment): array => [
                 'method' => $payment['provider'] === 'razorpay' ? 'online' : 'direct',
@@ -72,6 +81,12 @@ final class BookingJson
                 'total' => self::money(Money::toMinor((string) $payment['amount']), (string) $payment['currency']),
                 'receivedAt' => ApiTime::out($payment['verified_at']),
             ], $payments),
+            'refunds' => array_map(static fn (array $refund): array => [
+                'status' => (string) $refund['status'],
+                'total' => self::money(Money::toMinor((string) $refund['amount']), (string) $refund['currency']),
+                'createdAt' => ApiTime::out($refund['created']),
+            ], $refunds),
+            'invoice' => $invoice ? ['number' => (string) $invoice['invoice_number'], 'issuedAt' => ApiTime::out($invoice['issued_at'])] : null,
             'vehicle' => $vehicle ? self::vehicle($vehicle) : null,
             'driver' => $driver ? ['name' => (string) $driver['display_name'], 'phone' => (string) $driver['phone']] : null,
         ] + array_intersect_key($booking, array_flip([
@@ -95,8 +110,26 @@ final class BookingJson
             'days' => isset($price['inputs']['days']) ? (int) $price['inputs']['days'] : null,
             'includedKm' => isset($price['billableKm']) ? (float) $price['billableKm'] : null,
             'total' => self::money(Money::toMinor((string) $quote['total_amount']), $currency),
+            'deposit' => Money::toMinor((string) $quote['deposit_amount']) > 0 ? self::money(Money::toMinor((string) $quote['deposit_amount']), $currency) : null,
             'expiresAt' => ApiTime::out($quote['expires_at']),
             'payable' => self::payable($booking, $quote, $nowUtc),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $invoice The saved copy
+     * @return array<string, mixed>
+     */
+    public static function invoice(array $invoice): array
+    {
+        $currency = (string) $invoice['currency'];
+
+        return [
+            'number' => $invoice['number'], 'issuedOn' => $invoice['issuedOn'], 'seller' => $invoice['seller'], 'buyer' => $invoice['buyer'], 'trip' => $invoice['trip'],
+            'serviceCode' => $invoice['serviceCode'], 'note' => $invoice['note'],
+            'lines' => array_map(static fn (array $line): array => ['code' => $line['code'], 'title' => $line['title'], 'total' => self::money((int) $line['amountMinor'], $currency)], $invoice['lines']),
+            'taxPercent' => (float) $invoice['taxPercent'], 'beforeTax' => self::money((int) $invoice['taxableMinor'], $currency), 'tax' => self::money((int) $invoice['taxMinor'], $currency),
+            'total' => self::money((int) $invoice['totalMinor'], $currency),
         ];
     }
 

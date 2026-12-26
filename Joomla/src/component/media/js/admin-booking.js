@@ -9,7 +9,13 @@ document.querySelectorAll('[data-kaar-price]').forEach((group) => {
     const km = value('perKm') > 0 ? Math.max(value('distanceKm'), value('minKmPerDay') * days) : 0;
     const subtotal = minor(value('baseFare')) + Math.round(km * minor(value('perKm')))
       + days * minor(value('driverAllowance')) + minor(value('tolls')) - minor(value('discount'));
-    output.textContent = format.format((subtotal + Math.round((subtotal * value('taxPercent')) / 100)) / 100);
+    const total = subtotal + Math.round((subtotal * value('taxPercent')) / 100);
+    output.textContent = format.format(total / 100);
+    const percent = Number(group.querySelector('[name="deposit_percent"]').value) || 0;
+    const deposit = Math.max(100, Math.round((total * percent) / 10000) * 100);
+    const line = group.closest('form').querySelector('[data-kaar-deposit-line]');
+    line.hidden = !(percent > 0 && percent < 100 && deposit < total);
+    line.querySelector('[data-kaar-deposit]').textContent = format.format(deposit / 100);
   };
   group.addEventListener('input', update);
   update();

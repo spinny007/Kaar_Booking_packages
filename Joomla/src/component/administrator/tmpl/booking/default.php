@@ -7,6 +7,7 @@ defined('_JEXEC') or die;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Payment\Balance;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Pricing\Money;
 
 /** @var KaarBooking\Component\KaarBooking\Administrator\View\Booking\HtmlView $this */
@@ -42,8 +43,13 @@ $priceForm = function (string $button) use ($open, $e): void {
             <label class="form-label" for="kaar-hours"><?php echo Text::_('COM_KAARBOOKING_QUOTE_VALID_HOURS'); ?></label>
             <input class="form-control" id="kaar-hours" name="valid_hours" type="number" min="1" max="720" value="<?php echo $this->validHours; ?>">
         </div>
+        <div>
+            <label class="form-label" for="kaar-deposit"><?php echo Text::_('COM_KAARBOOKING_DEPOSIT_PERCENT'); ?></label>
+            <input class="form-control" id="kaar-deposit" name="deposit_percent" type="number" min="0" max="100" step="0.01" value="<?php echo $this->depositPercent; ?>" aria-describedby="kaar-deposit-help">
+            <small id="kaar-deposit-help"><?php echo Text::_('COM_KAARBOOKING_DEPOSIT_PERCENT_DESC'); ?></small>
+        </div>
     </div>
-    <p class="kaar-desk__total"><?php echo Text::_('COM_KAARBOOKING_PRICE_TOTAL'); ?> <output data-kaar-total></output></p>
+    <p class="kaar-desk__total"><?php echo Text::_('COM_KAARBOOKING_PRICE_TOTAL'); ?> <output data-kaar-total></output><br><small data-kaar-deposit-line hidden><?php echo Text::_('COM_KAARBOOKING_DEPOSIT'); ?> <output data-kaar-deposit></output></small></p>
     <button class="btn btn-primary btn-lg"><?php echo $button; ?></button></form>
     <?php
 };
@@ -80,6 +86,26 @@ $resourceForm = function (string $task, string $button, bool $withReason) use ($
     <?php endif; ?>
     <button class="btn <?php echo $withReason ? 'btn-secondary' : 'btn-primary btn-lg'; ?>"><?php echo $button; ?></button></form>
     <?php
+};
+$money = static fn (int $minor): string => Money::format($minor, (string) $b['currency']);
+$recordForm = function (int $minor, string $class) use ($open, $e): void {
+    echo $open('recordPayment');
+    ?>
+    <div class="kaar-desk__fields mb-3">
+        <div>
+            <label class="form-label" for="kaar-amount"><?php echo Text::_('COM_KAARBOOKING_AMOUNT_RECEIVED'); ?></label>
+            <input class="form-control" id="kaar-amount" name="amount" type="number" min="0.01" max="<?php echo Money::toDecimal($this->balance->due()); ?>" step="0.01" value="<?php echo Money::toDecimal($minor); ?>" required>
+        </div>
+        <div>
+            <label class="form-label" for="kaar-payment"><?php echo Text::_('COM_KAARBOOKING_MANUAL_PAYMENT_REFERENCE'); ?></label>
+            <input class="form-control" id="kaar-payment" name="payment_reference" maxlength="190" required>
+        </div>
+    </div>
+    <button class="btn <?php echo $class; ?>"><?php echo Text::_('COM_KAARBOOKING_RECORD_PAYMENT'); ?></button></form>
+    <?php if ($this->link !== '') : ?>
+        <label class="form-label mt-4" for="kaar-link"><?php echo Text::_('COM_KAARBOOKING_PAYMENT_LINK'); ?></label>
+        <input class="form-control" id="kaar-link" readonly value="<?php echo $e($this->link); ?>" data-kaar-select>
+    <?php endif;
 };
 $cancelStatuses = match ($status) {
     'pending_admin_review', 'paid_pending_confirmation' => ['rejected', 'cancelled'],
@@ -121,17 +147,10 @@ $cancelStatuses = match ($status) {
                     <h2 id="kaar-action"><?php echo Text::_('COM_KAARBOOKING_SET_PRICE'); ?></h2>
                     <?php if ($this->canDecide) { $priceForm(Text::_('COM_KAARBOOKING_SEND_QUOTE')); } ?>
                 <?php elseif ($status === 'pending_payment') : ?>
-                    <h2 id="kaar-action"><?php echo Text::sprintf('COM_KAARBOOKING_WAITING_FOR_PAYMENT', $e($total)); ?></h2>
+                    <h2 id="kaar-action"><?php echo Text::sprintf('COM_KAARBOOKING_WAITING_FOR_PAYMENT', $e($money($this->balance->dueToConfirm()))); ?></h2>
                     <?php if ($this->quote) : ?><p><?php echo Text::sprintf('COM_KAARBOOKING_QUOTE_EXPIRES', $e($this->time->display((string) $this->quote['expires_at']))); ?></p><?php endif; ?>
                     <?php if ($this->canDecide) : ?>
-                        <?php echo $open('recordPayment'); ?>
-                        <label class="form-label" for="kaar-payment"><?php echo Text::_('COM_KAARBOOKING_MANUAL_PAYMENT_REFERENCE'); ?></label>
-                        <input class="form-control mb-3" id="kaar-payment" name="payment_reference" maxlength="190" required>
-                        <button class="btn btn-primary btn-lg"><?php echo Text::_('COM_KAARBOOKING_RECORD_PAYMENT'); ?></button></form>
-                        <?php if ($this->link !== '') : ?>
-                            <label class="form-label mt-4" for="kaar-link"><?php echo Text::_('COM_KAARBOOKING_PAYMENT_LINK'); ?></label>
-                            <input class="form-control" id="kaar-link" readonly value="<?php echo $e($this->link); ?>" data-kaar-select>
-                        <?php endif; ?>
+                        <?php $recordForm($this->balance->dueToConfirm(), 'btn-primary btn-lg'); ?>
                         <details class="mt-4"><summary><?php echo Text::_('COM_KAARBOOKING_CHANGE_PRICE'); ?></summary><?php $priceForm(Text::_('COM_KAARBOOKING_SEND_NEW_QUOTE')); ?></details>
                     <?php endif; ?>
                 <?php elseif ($step === 2) : ?>
@@ -139,6 +158,7 @@ $cancelStatuses = match ($status) {
                     <?php if ($this->canDecide && $this->canAllocate) { $resourceForm('assign', Text::_('COM_KAARBOOKING_CONFIRM_AND_NOTIFY'), false); } ?>
                 <?php elseif ($step === 3) : ?>
                     <h2 id="kaar-action"><?php echo Text::_($status === 'allocated' ? 'COM_KAARBOOKING_READY_TO_GO' : 'COM_KAARBOOKING_TRIP_RUNNING'); ?></h2>
+                    <?php if ($this->balance->due() > 0) : ?><p><strong><?php echo Text::sprintf('COM_KAARBOOKING_STILL_TO_PAY_N', $e($money($this->balance->due()))); ?></strong></p><?php endif; ?>
                     <?php if ($this->canDecide) : ?>
                         <?php echo $open('changeStatus'); ?>
                         <input type="hidden" name="status" value="<?php echo $status === 'allocated' ? 'in_progress' : 'completed'; ?>">
@@ -151,6 +171,89 @@ $cancelStatuses = match ($status) {
                     <h2 id="kaar-action"><?php echo Text::_('COM_KAARBOOKING_STATUS_' . strtoupper($status)); ?></h2>
                 <?php endif; ?>
             </section>
+
+            <?php if ($this->balance->total > 0 && ($this->payments || $step > 1)) : ?>
+                <section class="kaar-desk__money" aria-labelledby="kaar-money">
+                    <h2 id="kaar-money"><?php echo Text::_('COM_KAARBOOKING_PAYMENTS'); ?></h2>
+                    <dl class="kaar-facts">
+                        <dt><?php echo Text::_('COM_KAARBOOKING_PRICE_PACKAGE'); ?></dt><dd><?php echo $e($money($this->balance->total)); ?></dd>
+                        <?php if ($this->balance->reduction > 0) : ?><dt><?php echo Text::_('COM_KAARBOOKING_PRICE_REDUCTION'); ?></dt><dd><?php echo $e($money(-$this->balance->reduction)); ?></dd><?php endif; ?>
+                        <dt><?php echo Text::_('COM_KAARBOOKING_MONEY_RECEIVED'); ?></dt><dd><?php echo $e($money($this->balance->paid)); ?></dd>
+                        <?php if ($this->balance->refunded > 0) : ?><dt><?php echo Text::_('COM_KAARBOOKING_MONEY_REFUNDED'); ?></dt><dd><?php echo $e($money(-$this->balance->refunded)); ?></dd><?php endif; ?>
+                        <?php if ($this->balance->extra() > 0) : ?><dt><?php echo Text::_('COM_KAARBOOKING_MONEY_EXTRA'); ?></dt><dd><strong><?php echo $e($money($this->balance->extra())); ?></strong></dd>
+                        <?php elseif (Balance::collects($status)) : ?><dt><?php echo Text::_('COM_KAARBOOKING_STILL_TO_PAY'); ?></dt><dd><strong><?php echo $e($money($this->balance->due())); ?></strong></dd><?php endif; ?>
+                    </dl>
+                    <?php if ($this->payments) : ?>
+                    <ul class="kaar-rows">
+                        <?php foreach ($this->payments as $payment) : $pid = (int) $payment['id']; $isOnline = $payment['provider'] === 'razorpay'; $left = Money::toMinor((string) $payment['refundable']); ?>
+                            <li>
+                                <strong><?php echo $e($money(Money::toMinor((string) $payment['amount']))); ?></strong>
+                                <span><?php echo Text::_($isOnline ? 'COM_KAARBOOKING_PAID_ONLINE' : 'COM_KAARBOOKING_PAID_DIRECTLY'); ?>, <?php echo $e($this->time->display((string) $payment['verified_at'])); ?><br><small><?php echo $e($payment['provider_payment_id']); ?></small></span>
+                                <?php if ($this->canRefund && $left > 0) : ?>
+                                    <details class="kaar-desk__refund"><summary><?php echo Text::_('COM_KAARBOOKING_REFUND'); ?><span class="visually-hidden">, <?php echo $e($payment['provider_payment_id']); ?></span></summary>
+                                        <?php echo $open('refund'); ?>
+                                        <input type="hidden" name="payment_id" value="<?php echo $pid; ?>">
+                                        <p><?php echo Text::_($isOnline ? 'COM_KAARBOOKING_REFUND_ONLINE_DESC' : 'COM_KAARBOOKING_REFUND_DIRECT_DESC'); ?></p>
+                                        <div class="kaar-desk__fields mb-3">
+                                            <div>
+                                                <label class="form-label" for="kaar-refund-amount-<?php echo $pid; ?>"><?php echo Text::_('COM_KAARBOOKING_REFUND_AMOUNT'); ?></label>
+                                                <input class="form-control" id="kaar-refund-amount-<?php echo $pid; ?>" name="amount" type="number" min="<?php echo $isOnline ? 1 : '0.01'; ?>" max="<?php echo Money::toDecimal($left); ?>" step="0.01" value="<?php echo Money::toDecimal($this->balance->extra() > 0 ? min($left, $this->balance->extra()) : $left); ?>" required>
+                                            </div>
+                                            <?php if (!$isOnline) : ?><div>
+                                                <label class="form-label" for="kaar-refund-reference-<?php echo $pid; ?>"><?php echo Text::_('COM_KAARBOOKING_REFUND_REFERENCE'); ?></label>
+                                                <input class="form-control" id="kaar-refund-reference-<?php echo $pid; ?>" name="refund_reference" maxlength="190" required>
+                                            </div><?php endif; ?>
+                                            <div>
+                                                <label class="form-label" for="kaar-refund-reason-<?php echo $pid; ?>"><?php echo Text::_('COM_KAARBOOKING_REFUND_REASON'); ?></label>
+                                                <input class="form-control" id="kaar-refund-reason-<?php echo $pid; ?>" name="reason" maxlength="500" required>
+                                            </div>
+                                        </div>
+                                        <?php if (Balance::collects($status)) : ?>
+                                            <div class="form-check mb-3">
+                                                <input class="form-check-input" type="checkbox" value="1" id="kaar-refund-reduce-<?php echo $pid; ?>" name="reduce_price">
+                                                <label class="form-check-label" for="kaar-refund-reduce-<?php echo $pid; ?>"><?php echo Text::_('COM_KAARBOOKING_REFUND_REDUCE'); ?></label>
+                                            </div>
+                                        <?php endif; ?>
+                                        <button class="btn btn-danger"><?php echo Text::_($isOnline ? 'COM_KAARBOOKING_REFUND_SEND' : 'COM_KAARBOOKING_REFUND_RECORD'); ?></button></form>
+                                    </details>
+                                <?php endif; ?>
+                            </li>
+                        <?php endforeach; ?>
+                        <?php foreach ($this->refunds as $refund) : ?>
+                            <li>
+                                <strong><?php echo $e($money(-Money::toMinor((string) $refund['amount']))); ?></strong>
+                                <span><?php echo Text::_('COM_KAARBOOKING_REFUND_STATUS_' . strtoupper((string) $refund['status'])); ?>, <?php echo $e($this->time->display((string) $refund['created'])); ?><br><small><?php echo $e(trim($refund['provider_refund_id'] . ' ' . $refund['reason'])); ?></small></span>
+                                <?php if ($this->canRefund && $refund['provider'] === 'razorpay' && in_array($refund['status'], ['created', 'pending'], true)) : ?>
+                                    <?php echo $open('checkRefund'); ?><input type="hidden" name="refund_id" value="<?php echo (int) $refund['id']; ?>"><button class="btn btn-secondary btn-sm"><?php echo Text::_('COM_KAARBOOKING_REFUND_CHECK'); ?></button></form>
+                                <?php endif; ?>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <?php endif; ?>
+                    <?php if ($this->canDecide && $step > 1 && $this->balance->due() > 0) : ?>
+                        <details><summary><?php echo Text::_('COM_KAARBOOKING_RECORD_BALANCE'); ?></summary><?php $recordForm($this->balance->due(), 'btn-secondary'); ?></details>
+                    <?php endif; ?>
+                    <?php if ($this->invoice) : ?>
+                        <p><a class="btn btn-secondary" target="_blank" href="<?php echo Route::_('index.php?option=com_kaarbooking&view=invoice&tmpl=component&id=' . (int) $b['id']); ?>"><?php echo Text::sprintf('COM_KAARBOOKING_OPEN_INVOICE', $e($this->invoice['invoice_number'])); ?><span class="visually-hidden"> <?php echo Text::_('COM_KAARBOOKING_NEW_TAB'); ?></span></a></p>
+                    <?php elseif ($status === 'completed' && $this->canDecide) : ?>
+                        <details><summary><?php echo Text::_('COM_KAARBOOKING_ISSUE_INVOICE'); ?></summary>
+                            <?php if (!$this->canInvoice) : ?><p><?php echo Text::_('COM_KAARBOOKING_INVOICE_SETUP'); ?></p><?php else : $billing = (array) (json_decode((string) $b['pricing_snapshot'], true)['billing'] ?? []); ?>
+                                <?php echo $open('invoice'); ?>
+                                <p><?php echo Text::_('COM_KAARBOOKING_ISSUE_INVOICE_DESC'); ?></p>
+                                <div class="kaar-desk__fields mb-3">
+                                    <?php foreach (['name' => $b['customer_name'], 'address' => implode(', ', array_filter([$billing['address'] ?? '', $billing['city'] ?? '', $billing['state'] ?? '', $billing['postalCode'] ?? ''])), 'taxId' => $billing['gstin'] ?? ''] as $field => $value) : ?>
+                                        <div>
+                                            <label class="form-label" for="kaar-buyer-<?php echo $field; ?>"><?php echo Text::_('COM_KAARBOOKING_BUYER_' . strtoupper($field)); ?></label>
+                                            <input class="form-control" id="kaar-buyer-<?php echo $field; ?>" name="buyer[<?php echo $field; ?>]" maxlength="<?php echo ['name' => 190, 'address' => 500, 'taxId' => 30][$field]; ?>" value="<?php echo $e($value); ?>"<?php echo $field === 'name' ? ' required' : ''; ?>>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
+                                <button class="btn btn-secondary"><?php echo Text::_('COM_KAARBOOKING_ISSUE_INVOICE'); ?></button></form>
+                            <?php endif; ?>
+                        </details>
+                    <?php endif; ?>
+                </section>
+            <?php endif; ?>
 
             <?php if ($this->canDecide && $cancelStatuses) : ?>
                 <details class="kaar-desk__cancel"><summary><?php echo Text::_('COM_KAARBOOKING_CANCEL_OPTIONS'); ?></summary>

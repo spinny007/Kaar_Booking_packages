@@ -8,6 +8,7 @@ defined('_JEXEC') or die;
 
 use KaarBooking\Component\KaarBooking\Administrator\Application\Notification\BookingNotifier;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\BookingStatus;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Payment\Balance;
 use KaarBooking\Component\KaarBooking\Administrator\Infrastructure\Persistence\BookingRepository;
 
 /** Starts, completes, rejects or cancels a booking. Quotes, payments and assignment have their own services. */
@@ -38,8 +39,8 @@ final class ChangeBookingStatus
             $booking = $this->bookings->lock($bookingId, $version);
             $driverId = $this->bookings->resources($bookingId)['driver'] ?? null;
             $ended = in_array($next, [BookingStatus::Rejected, BookingStatus::Cancelled], true);
-            $fields = $ended && $booking['payment_status'] === 'paid'
-                ? ['attention_code' => 'refund_due', 'attention_details' => 'The customer paid for a booking that will not run. Arrange the refund, then mark this as handled.']
+            $fields = $ended && Balance::of($booking)->kept() > 0
+                ? ['attention_code' => 'refund_due', 'attention_details' => 'The customer paid for a booking that will not run. Refund it under Payments. If you keep part of it, mark this as handled and say why.']
                 : [];
             $booking = $this->bookings->transition($booking, $next, $actorId, $reason !== '' ? $reason : ($next === BookingStatus::InProgress ? 'Trip started' : 'Trip completed'), $fields);
 

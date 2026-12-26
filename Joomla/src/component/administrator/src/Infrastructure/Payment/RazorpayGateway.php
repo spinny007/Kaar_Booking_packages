@@ -7,6 +7,7 @@ namespace KaarBooking\Component\KaarBooking\Administrator\Infrastructure\Payment
 defined('_JEXEC') or die;
 
 use Joomla\CMS\Http\HttpFactory;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Payment\GatewayRefused;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Payment\PaymentGatewayInterface;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Payment\RazorpaySignature;
 
@@ -88,20 +89,26 @@ final class RazorpayGateway implements PaymentGatewayInterface
             throw new \DomainException('Refund amount must be positive.');
         }
 
-        return $this->request('POST', 'payments/' . rawurlencode($paymentReference) . '/refund', ['amount' => $minorAmount, 'notes' => ['idempotency_key' => $idempotencyKey]]);
+        return $this->request('POST', 'payments/' . rawurlencode($paymentReference) . '/refund', ['amount' => $minorAmount, 'notes' => ['idempotency_key' => $idempotencyKey]], ['X-Refund-Idempotency' => $idempotencyKey]);
+    }
+
+    public function refunds(string $paymentReference): array
+    {
+        return array_values((array) ($this->request('GET', 'payments/' . rawurlencode($paymentReference) . '/refunds?count=100')['items'] ?? []));
     }
 
     /**
      * @param array<string, mixed>|null $body
+     * @param array<string, string> $headers
      * @return array<string, mixed>
      */
-    private function request(string $method, string $path, ?array $body = null): array
+    private function request(string $method, string $path, ?array $body = null, array $headers = []): array
     {
         if (!$this->isConfigured()) {
             throw new \RuntimeException('Razorpay server credentials are not configured.');
         }
 
-        $headers = ['Authorization' => 'Basic ' . base64_encode($this->keyId . ':' . $this->keySecret), 'Accept' => 'application/json'];
+        $headers += ['Authorization' => 'Basic ' . base64_encode($this->keyId . ':' . $this->keySecret), 'Accept' => 'application/json'];
         $data = null;
 
         if ($body !== null) {
@@ -113,6 +120,11 @@ final class RazorpayGateway implements PaymentGatewayInterface
         $response = $method === 'GET' ? $http->get($this->apiBase . $path, $headers, 20) : $http->post($this->apiBase . $path, $data, $headers, 20);
         $status = $response->getStatusCode();
         $decoded = json_decode((string) $response->getBody(), true);
+
+        // 408, 409 and 429 mean "ask again", not "no".
+        if ($status >= 400 && $status < 500 && !in_array($status, [408, 409, 429], true)) {
+            throw new GatewayRefused(mb_substr((string) ($decoded['error']['description'] ?? 'HTTP ' . $status), 0, 300));
+        }
 
         if ($status < 200 || $status >= 300 || !is_array($decoded)) {
             throw new \RuntimeException('Razorpay request failed with HTTP ' . $status . '.');

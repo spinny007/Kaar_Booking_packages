@@ -2,6 +2,7 @@
  * Opens every screen in Edge or Chrome, runs axe-core (WCAG 2.2 A and AA) in light and dark mode and at phone width,
  * and completes a booking and a quote with the keyboard alone. Run it after phase1.php and phase2.php.
  * The argument "website" or "administrator" runs one half, so both can run at the same time.
+ * The argument "money" checks payments, refunds and invoices on the site that phase4.php has filled.
  * See TEST_PLAN.md for the settings.
  */
 import { spawn } from 'node:child_process';
@@ -73,10 +74,11 @@ const audit = async (name) => {
   check(name, result.scope && !result.raw && !result.wide && !result.found.length,
     [!result.scope && 'no .kaar-booking on the page', result.raw, result.wide && 'the page scrolls sideways: ' + result.wide, ...new Set(result.found.slice(0, 8))].filter(Boolean).join('\n       '));
 };
-const inspect = async (name, url) => {
+const inspect = async (name, url, unfold = false) => {
   await width(1280);
   await scheme('light');
   await open(url);
+  if (unfold) await run(`document.querySelectorAll('.kaar-booking details').forEach((item) => { item.open = true; })`);
   await run(axe);
   await audit(`${name}, light`);
   await scheme('dark');
@@ -122,7 +124,7 @@ try {
   const front = `${site}/index.php?option=com_kaarbooking&view=`;
   const back = `${site}/administrator/index.php?option=com_kaarbooking&view=`;
 
-  if (half !== 'administrator') {
+  if (half !== 'administrator' && half !== 'money') {
     console.log('Website');
     await inspect('booking page', `${front}booking&service=outstation_round_trip`);
     await inspect('packages page', `${front}packages`);
@@ -171,7 +173,32 @@ try {
 
   }
 
-  if (half !== 'website') {
+  if (half === 'money') {
+    await width(1280);
+    await open(`${site}/administrator/index.php`);
+    await signIn('#form-login', need('KAAR_E2E_ADMIN_USER'), ['passwd', need('KAAR_E2E_ADMIN_PASSWORD')]);
+    const seen = new Set();
+
+    for (const payment of ['unpaid', 'part_paid', 'paid', 'part_refunded', 'refunded']) {
+      await open(`${back}bookings&queue=all&filter[search]=&filter[status]=${payment === 'unpaid' ? 'pending_payment' : ''}&filter[payment]=${payment}`);
+
+      for (const booking of await run(`[...document.querySelectorAll('.kaar-list th a')].slice(0, 8).map((link) => link.href)`)) {
+        await open(booking);
+        const page = await run(`({
+          invoice: document.querySelector('.kaar-booking a[href*="view=invoice"]')?.href, link: document.querySelector('#kaar-link')?.value,
+          parts: [...document.querySelectorAll('.kaar-booking form [name="task"]')].map((input) => input.value).concat([...document.querySelectorAll('.kaar-booking form')].map((form) => new URL(form.action).searchParams.get('task'))).filter(Boolean),
+        })`);
+        // One page for each kind of form is enough.
+        const news = [payment, page.invoice && 'invoice', ...page.parts].filter((part) => part && !seen.has(part));
+        if (!news.length) continue;
+        news.forEach((part) => seen.add(part));
+        await inspect(`booking with ${news.join(', ')}`, booking, true);
+        if (page.link) await inspect(`  customer page, ${payment}`, page.link, true);
+        if (news.includes('invoice')) await inspect('  invoice', page.invoice);
+      }
+    }
+    check('payments, refunds and an invoice were seen', ['unpaid', 'part_paid', 'part_refunded', 'invoice', 'booking.refund', 'booking.recordPayment'].every((part) => seen.has(part)), [...seen].join(', '));
+  } else if (half !== 'website') {
     console.log('Administrator');
     await width(1280);
     await open(`${site}/administrator/index.php`);

@@ -11,6 +11,7 @@ use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\CMS\Toolbar\ToolbarHelper;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\TripTime;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Payment\Balance;
 
 final class HtmlView extends BaseHtmlView
 {
@@ -30,6 +31,16 @@ final class HtmlView extends BaseHtmlView
     public array $history = [];
     /** @var list<array<string, mixed>> */
     public array $messages = [];
+    public Balance $balance;
+    public float $depositPercent = 0;
+    /** @var list<array<string, mixed>> */
+    public array $payments = [];
+    /** @var list<array<string, mixed>> */
+    public array $refunds = [];
+    /** @var array<string, mixed>|null */
+    public ?array $invoice = null;
+    public bool $canInvoice = false;
+    public bool $canRefund = false;
     public string $typeTitle = '';
     public string $link = '';
     public int $validHours = 48;
@@ -59,13 +70,21 @@ final class HtmlView extends BaseHtmlView
 
         if (in_array($status, ['pending_admin_review', 'quoted', 'pending_payment'], true)) {
             $this->price = $services->quote()->suggest($this->booking);
+            $this->depositPercent = $services->quote()->suggestDeposit($this->booking);
         }
 
         if (in_array($status, ['paid_pending_confirmation', 'confirmed', 'allocated', 'in_progress'], true)) {
             $this->options = $services->assign()->options($this->booking);
         }
 
-        if ($this->canDecide && $status === 'pending_payment' && $this->booking['access_nonce']) {
+        $this->balance = Balance::of($this->booking);
+        $this->canRefund = $user->authorise('kaarbooking.payment.refund', 'com_kaarbooking');
+        $this->payments = $services->money()->payments($id);
+        $this->refunds = $services->money()->refunds($id);
+        $this->invoice = $services->money()->invoice($id);
+        $this->canInvoice = $services->invoices()->isConfigured();
+
+        if ($this->canDecide && $this->booking['access_nonce'] && Balance::collects($status) && $this->balance->due() > 0) {
             $this->link = $services->links()->url($this->booking);
         }
 

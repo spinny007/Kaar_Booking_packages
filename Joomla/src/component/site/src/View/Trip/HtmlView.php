@@ -12,6 +12,7 @@ use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
 use Joomla\CMS\Uri\Uri;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Booking\CancelByCustomer;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\TripTime;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Payment\Balance;
 
 final class HtmlView extends BaseHtmlView
 {
@@ -29,6 +30,12 @@ final class HtmlView extends BaseHtmlView
     public ?array $driver = null;
     /** @var array<string, string> */
     public array $manual = [];
+    public Balance $balance;
+    /** @var array<string, int> Amounts that can be paid now */
+    public array $choices = [];
+    /** @var list<array<string, mixed>> */
+    public array $refunds = [];
+    public string $invoiceNumber = '';
     /** @var list<array<string, mixed>> Payments received */
     public array $payments = [];
     public bool $owner = false;
@@ -72,7 +79,9 @@ final class HtmlView extends BaseHtmlView
         $snapshot = json_decode((string) $this->booking['pricing_snapshot'], true);
         $this->lines = is_array($snapshot) && ($snapshot['version'] ?? 0) === 2 ? $snapshot['lines'] : [];
         $this->quote = $services->bookings()->activeQuote($id);
-        $this->payable = $this->booking['status'] === 'pending_payment' && (!$this->quote || $this->quote['expires_at'] >= gmdate('Y-m-d H:i:s'));
+        $this->balance = Balance::of($this->booking);
+        $this->choices = Balance::choices($this->booking, $this->quote, gmdate(TripTime::SQL));
+        $this->payable = $this->choices !== [];
 
         if ($this->payable) {
             $this->online = $services->payments()->onlineAvailable();
@@ -80,6 +89,8 @@ final class HtmlView extends BaseHtmlView
         }
 
         $this->payments = $services->customerBookings()->payments($id);
+        $this->refunds = $services->customerBookings()->refunds($id);
+        $this->invoiceNumber = (string) ($services->money()->invoice($id)['invoice_number'] ?? '');
         $assets->useScript('com_kaarbooking.booking');
 
         ['vehicle' => $this->vehicle, 'driver' => $this->driver] = $services->customerBookings()->assignment($this->booking);

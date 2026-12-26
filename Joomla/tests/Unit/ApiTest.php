@@ -89,10 +89,10 @@ final class ApiTest extends TestCase
         $row = [
             'id' => 5, 'reference' => 'KB-1', 'status' => 'pending_admin_review', 'payment_status' => 'unpaid', 'product_type' => 'vehicle', 'service_type' => 'full_day', 'origin_text' => 'A',
             'destination_text' => '', 'stops_json' => 'null', 'departure_at' => '2027-01-10 03:30:00', 'return_at' => null, 'passengers' => '2', 'driver_mode' => 'with_driver', 'vehicle_type_id' => null,
-            'package_id' => null, 'total_amount' => '0.00', 'currency' => 'INR', 'attention_code' => null, 'attention_details' => 'private', 'admin_notes' => 'private', 'access_nonce' => 'secret',
+            'package_id' => null, 'total_amount' => '0.00', 'deposit_amount' => '0.00', 'amount_paid' => '0.00', 'amount_refunded' => '0.00', 'price_reduction' => '0.00', 'currency' => 'INR', 'attention_code' => null, 'attention_details' => 'private', 'admin_notes' => 'private', 'access_nonce' => 'secret',
             'request_key' => 'secret', 'version' => 3, 'created_by' => 9, 'created' => '2027-01-01 00:00:00',
         ];
-        $json = BookingJson::detail($row, null, ['vehicle' => null, 'driver' => null], [], true, '2027-01-05 00:00:00');
+        $json = BookingJson::detail($row, null, ['vehicle' => null, 'driver' => null], [], [], null, true, '2027-01-05 00:00:00');
         self::assertNull($json['total']);
         self::assertSame('cancel', $json['cancellation']);
         self::assertFalse($json['onlinePayment']);

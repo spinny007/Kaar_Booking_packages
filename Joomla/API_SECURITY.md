@@ -54,7 +54,7 @@ Joomla decides the visitor's address. Behind a proxy, switch on **Behind Load Ba
 
 - Configure the public Key ID in Joomla component Options. Supply `KAAR_RAZORPAY_KEY_SECRET` and `KAAR_RAZORPAY_WEBHOOK_SECRET` through the server environment; neither secret is returned to Flutter or stored in component parameters.
 - Order creation is server-side and uses the booking's stored INR amount. Checkout verification signs the stored order ID, then fetches the payment and requires `captured` status with the exact amount and currency.
-- The public webhook endpoint is `/api/index.php/v1/kaar/payments/razorpay/webhook`. Configure the same webhook secret in Razorpay and subscribe to payment capture events. Raw request bytes are authenticated before JSON parsing, event IDs are deduplicated, and raw payloads are not persisted.
+- The public webhook endpoint is `/api/index.php/v1/kaar/payments/razorpay/webhook`. Configure the same webhook secret in Razorpay and subscribe to `payment.captured`, `refund.created`, `refund.processed` and `refund.failed`. Raw request bytes are authenticated before JSON parsing, event IDs are deduplicated, and raw payloads are not persisted.
 - Successful payment moves scheduled work only to `paid_pending_confirmation`; an authorised operator must still confirm it.
 
 ## QR and manual payment

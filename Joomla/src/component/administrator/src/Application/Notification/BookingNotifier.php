@@ -12,6 +12,7 @@ use Joomla\CMS\Mail\MailerFactoryInterface;
 use Joomla\Database\DatabaseInterface;
 use Joomla\Registry\Registry;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\TripTime;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Payment\Balance;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Pricing\Money;
 use KaarBooking\Component\KaarBooking\Administrator\Infrastructure\Persistence\BookingRepository;
 
@@ -36,13 +37,16 @@ final class BookingNotifier
     ) {
     }
 
-    /** @param array<string, mixed> $booking */
-    public function queue(array $booking, string $event, string $audience, ?int $driverId = null): void
+    /**
+     * @param array<string, mixed> $booking
+     * @param array{paymentId?: int, refundId?: int} $about The payment or refund whose amount the message names
+     */
+    public function queue(array $booking, string $event, string $audience, ?int $driverId = null, array $about = []): void
     {
         $now = gmdate('Y-m-d H:i:s');
         $row = (object) [
             'user_id' => null, 'channel' => 'email', 'event_type' => $event, 'subject_type' => 'booking', 'subject_id' => (int) $booking['id'],
-            'payload_json' => json_encode(['audience' => $audience, 'driverId' => $driverId], JSON_THROW_ON_ERROR),
+            'payload_json' => json_encode(['audience' => $audience, 'driverId' => $driverId] + $about, JSON_THROW_ON_ERROR),
             'dedupe_key' => null, 'status' => 'queued', 'attempts' => 0, 'available_at' => $now, 'sent_at' => null, 'last_error' => null, 'created' => $now,
         ];
         $this->db->insertObject('#__kaar_notifications', $row, 'id');
@@ -151,7 +155,7 @@ final class BookingNotifier
             };
             $key = strtoupper(str_replace('.', '_', (string) $row['event_type'])) . '_' . strtoupper($audience);
 
-            return $this->mail($recipient, $key, $this->bookingValues($booking, $audience));
+            return $this->mail($recipient, $key, $this->bookingValues($booking, $audience, $payload));
         }
 
         if ($row['event_type'] === 'compliance.expiry_reminder') {
@@ -174,7 +178,7 @@ final class BookingNotifier
         $closed = in_array($booking['status'], ['cancelled', 'rejected'], true);
 
         return match ($event) {
-            'booking.cancelled', 'booking.customer_cancelled', 'driver.released', 'booking.payment_attention' => false,
+            'booking.cancelled', 'booking.customer_cancelled', 'driver.released', 'booking.payment_attention', 'booking.refunded', 'booking.invoiced' => false,
             'booking.quoted' => $booking['status'] !== 'pending_payment',
             default => $closed,
         };
@@ -182,9 +186,10 @@ final class BookingNotifier
 
     /**
      * @param array<string, mixed> $booking
+     * @param array<string, mixed> $payload
      * @return array<string, string>
      */
-    private function bookingValues(array $booking, string $audience): array
+    private function bookingValues(array $booking, string $audience, array $payload): array
     {
         $resources = $this->bookings->resources((int) $booking['id']);
         $driver = $this->driver($resources['driver'] ?? 0);
@@ -202,6 +207,8 @@ final class BookingNotifier
             '{DEPARTURE}' => $this->time->display((string) $booking['departure_at'], 'l j F Y, g:i a T'),
             '{PASSENGERS}' => (string) (int) $booking['passengers'],
             '{TOTAL}' => Money::format(Money::toMinor((string) $booking['total_amount']), (string) $booking['currency']),
+            '{AMOUNT}' => $this->amount($booking, $payload),
+            '{MONEY}' => $this->moneyText($booking),
             '{QUOTE_EXPIRES}' => $quote ? $this->time->display((string) $quote['expires_at'], 'l j F Y, g:i a T') : '',
             '{VEHICLE}' => $vehicle ? trim($vehicle['make'] . ' ' . $vehicle['model'] . ', ' . $vehicle['registration_number'], ' ,') : '-',
             '{DRIVER}' => $driver ? trim($driver['display_name'] . ', ' . $driver['phone'], ' ,') : '-',
@@ -209,6 +216,37 @@ final class BookingNotifier
             // The payment link belongs to the customer and must not reach anyone else.
             '{LINK}' => $audience === 'customer' ? $this->links->url($booking) : '',
         ];
+    }
+
+    /**
+     * The payment or refund the message is about.
+     *
+     * @param array<string, mixed> $booking
+     * @param array<string, mixed> $payload
+     */
+    private function amount(array $booking, array $payload): string
+    {
+        [$table, $id] = isset($payload['refundId']) ? ['#__kaar_refunds', (int) $payload['refundId']] : ['#__kaar_payments', (int) ($payload['paymentId'] ?? 0)];
+        $amount = $this->db->setQuery('SELECT amount FROM ' . $table . ' WHERE id = ' . $id)->loadResult();
+
+        return Money::format($amount === null ? Balance::of($booking)->kept() : Money::toMinor((string) $amount), (string) $booking['currency']);
+    }
+
+    /** @param array<string, mixed> $booking One sentence on what is to pay now, or still to pay */
+    private function moneyText(array $booking): string
+    {
+        $this->language->load('com_kaarbooking', JPATH_ADMINISTRATOR);
+        $balance = Balance::of($booking);
+        $format = static fn (int $minor): string => Money::format($minor, (string) $booking['currency']);
+
+        return match (true) {
+            !Balance::collects((string) $booking['status']) => '',
+            $balance->due() === 0 => $this->language->_('COM_KAARBOOKING_MAIL_MONEY_PAID'),
+            $booking['status'] === 'pending_payment' && $balance->dueToConfirm() < $balance->due() && $balance->dueToConfirm() > 0
+                => sprintf($this->language->_('COM_KAARBOOKING_MAIL_MONEY_DEPOSIT'), $format($balance->dueToConfirm()), $format($balance->due() - $balance->dueToConfirm())),
+            $balance->kept() > 0 => sprintf($this->language->_('COM_KAARBOOKING_MAIL_MONEY_BALANCE'), $format($balance->due())),
+            default => sprintf($this->language->_('COM_KAARBOOKING_MAIL_MONEY_FULL'), $format($balance->due())),
+        };
     }
 
     /** @param array<string, string> $values */

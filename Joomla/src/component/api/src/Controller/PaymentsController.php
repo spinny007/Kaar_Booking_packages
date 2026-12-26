@@ -13,10 +13,11 @@ final class PaymentsController extends BaseJsonController
     public function create(): never
     {
         $this->requireAuthenticated();
-        $booking = $this->ownBooking($this->text($this->jsonBody(), 'bookingReference'));
+        $body = $this->jsonBody();
+        $booking = $this->ownBooking($this->text($body, 'bookingReference'));
 
         try {
-            $order = $this->services()->payments()->startOnline($booking);
+            $order = $this->services()->payments()->startOnline($booking, $this->text($body, 'choice'));
         } catch (\DomainException $error) {
             $this->fail(409, 'not_payable', $error->getMessage());
         } catch (\RuntimeException) {

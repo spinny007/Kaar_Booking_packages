@@ -18,7 +18,7 @@ final class SystemController extends BaseJsonController
             'data'=>[
                 'service'=>'kaar-booking',
                 'status'=>'ok',
-                'contractVersion'=>'1.1',
+                'contractVersion'=>'1.2',
                 'manualScheduledConfirmation'=>true,
                 'capabilities'=>[
                     'scheduledBookings'=>(bool)$params->get('api_booking_enabled',1),

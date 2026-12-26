@@ -34,8 +34,8 @@ final class CancelByCustomer
         }
 
         return match (true) {
-            in_array($booking['status'], self::UNPAID, true) && $booking['payment_status'] !== 'paid' => 'cancel',
-            in_array($booking['status'], self::PAID, true) => 'request',
+            in_array($booking['status'], self::UNPAID, true) && in_array($booking['payment_status'], ['unpaid', 'refunded'], true) => 'cancel',
+            in_array($booking['status'], [...self::UNPAID, ...self::PAID], true) => 'request',
             default => '',
         };
     }

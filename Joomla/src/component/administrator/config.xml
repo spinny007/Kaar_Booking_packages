@@ -6,6 +6,7 @@
         <field name="operator_email" type="email" validate="email" label="COM_KAARBOOKING_CONFIG_OPERATOR_EMAIL" description="COM_KAARBOOKING_CONFIG_OPERATOR_EMAIL_DESC" />
         <field name="quote_valid_hours" type="number" default="48" min="1" max="720" label="COM_KAARBOOKING_QUOTE_VALID_HOURS" />
         <field name="currency" type="text" default="INR" label="COM_KAARBOOKING_CONFIG_CURRENCY" />
+        <field name="deposit_percent" type="number" default="0" min="0" max="100" step="0.01" label="COM_KAARBOOKING_DEPOSIT_PERCENT" description="COM_KAARBOOKING_CONFIG_DEPOSIT_DESC" />
         <field name="tax_percent" type="number" default="0" min="0" max="100" step="0.01" label="COM_KAARBOOKING_CONFIG_TAX" />
         <field name="checkout_terms_url" type="url" filter="url" relative="true" label="Terms and cancellation policy URL" />
         <field name="with_driver" type="radio" default="1" label="COM_KAARBOOKING_CONFIG_WITH_DRIVER"><option value="1">JYES</option><option value="0">JNO</option></field>
@@ -20,6 +21,15 @@
         <field name="manual_payment_payee" type="text" filter="string" label="COM_KAARBOOKING_CONFIG_MANUAL_PAYEE" showon="manual_payment_enabled:1" />
         <field name="manual_payment_qr_url" type="url" filter="url" relative="true" label="COM_KAARBOOKING_CONFIG_MANUAL_QR" description="COM_KAARBOOKING_CONFIG_MANUAL_QR_DESC" showon="manual_payment_enabled:1" />
         <field name="manual_payment_instructions" type="textarea" filter="string" rows="4" label="COM_KAARBOOKING_CONFIG_MANUAL_INSTRUCTIONS" showon="manual_payment_enabled:1" />
+    </fieldset>
+    <fieldset name="invoices" label="COM_KAARBOOKING_CONFIG_INVOICES" description="COM_KAARBOOKING_CONFIG_INVOICES_DESC">
+        <field name="invoice_seller_name" type="text" filter="string" maxlength="190" label="COM_KAARBOOKING_CONFIG_SELLER_NAME" />
+        <field name="invoice_seller_address" type="textarea" filter="string" rows="3" label="COM_KAARBOOKING_ADDRESS" />
+        <field name="invoice_seller_tax_id" type="text" filter="string" maxlength="30" label="COM_KAARBOOKING_CONFIG_SELLER_TAX_ID" />
+        <field name="invoice_service_code" type="text" filter="string" maxlength="20" label="COM_KAARBOOKING_CONFIG_SERVICE_CODE" />
+        <field name="invoice_prefix" type="text" default="INV" filter="string" maxlength="5" pattern="[A-Za-z0-9\-]{1,5}" label="COM_KAARBOOKING_CONFIG_INVOICE_PREFIX" description="COM_KAARBOOKING_CONFIG_INVOICE_PREFIX_DESC" />
+        <field name="invoice_first_month" type="number" default="4" min="1" max="12" label="COM_KAARBOOKING_CONFIG_INVOICE_MONTH" description="COM_KAARBOOKING_CONFIG_INVOICE_MONTH_DESC" />
+        <field name="invoice_note" type="textarea" filter="string" rows="3" label="COM_KAARBOOKING_CONFIG_INVOICE_NOTE" />
     </fieldset>
     <fieldset name="maps" label="COM_KAARBOOKING_CONFIG_MAPS">
         <field name="maps_provider" type="list" default="google" label="COM_KAARBOOKING_CONFIG_MAP_PROVIDER"><option value="google">Google Maps</option><option value="none">No map</option></field>

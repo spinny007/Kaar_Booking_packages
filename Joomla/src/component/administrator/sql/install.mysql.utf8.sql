@@ -167,7 +167,7 @@ CREATE TABLE IF NOT EXISTS `#__kaar_departures` (
 CREATE TABLE IF NOT EXISTS `#__kaar_quotes` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT, `booking_id` bigint unsigned DEFAULT NULL, `public_token` char(36) NOT NULL, `customer_id` bigint unsigned DEFAULT NULL,
   `product_type` varchar(40) NOT NULL, `pricing_snapshot` longtext NOT NULL, `total_amount` decimal(14,2) NOT NULL,
-  `currency` char(3) NOT NULL DEFAULT 'INR', `status` varchar(24) NOT NULL DEFAULT 'active', `expires_at` datetime NOT NULL, `created` datetime NOT NULL, `created_by` int unsigned NOT NULL DEFAULT 0,
+  `currency` char(3) NOT NULL DEFAULT 'INR', `status` varchar(24) NOT NULL DEFAULT 'active', `expires_at` datetime NOT NULL, `created` datetime NOT NULL, `created_by` int unsigned NOT NULL DEFAULT 0, `deposit_amount` decimal(14,2) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`), UNIQUE KEY `idx_kaar_quote_token` (`public_token`), KEY `idx_kaar_quote_booking` (`booking_id`,`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
 
@@ -183,6 +183,7 @@ CREATE TABLE IF NOT EXISTS `#__kaar_bookings` (
   `currency` char(3) NOT NULL DEFAULT 'INR', `access_nonce` char(32) DEFAULT NULL, `admin_notes` text, `attention_code` varchar(64) DEFAULT NULL, `attention_details` text, `created_by` int unsigned NOT NULL DEFAULT 0,
   `created` datetime NOT NULL, `modified_by` int unsigned NOT NULL DEFAULT 0, `modified` datetime DEFAULT NULL, `version` int unsigned NOT NULL DEFAULT 1,
   `request_key` char(64) DEFAULT NULL, `request_hash` char(64) DEFAULT NULL,
+  `deposit_amount` decimal(14,2) NOT NULL DEFAULT 0, `amount_paid` decimal(14,2) NOT NULL DEFAULT 0, `amount_refunded` decimal(14,2) NOT NULL DEFAULT 0, `price_reduction` decimal(14,2) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`), UNIQUE KEY `idx_kaar_booking_reference` (`reference`), UNIQUE KEY `idx_kaar_booking_request` (`request_key`),
   KEY `idx_kaar_booking_queue` (`status`,`departure_at`), KEY `idx_kaar_booking_customer` (`customer_id`,`created`), KEY `idx_kaar_booking_creator` (`created_by`,`departure_at`), KEY `idx_kaar_booking_departure` (`departure_at`), KEY `idx_kaar_booking_package` (`package_id`,`departure_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
@@ -210,7 +211,7 @@ CREATE TABLE IF NOT EXISTS `#__kaar_payments` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT, `booking_id` bigint unsigned NOT NULL, `provider` varchar(64) NOT NULL,
   `provider_order_id` varchar(190) NOT NULL DEFAULT '', `provider_payment_id` varchar(190) NOT NULL DEFAULT '', `idempotency_key` varchar(100) NOT NULL,
   `amount` decimal(14,2) NOT NULL, `currency` char(3) NOT NULL, `status` varchar(32) NOT NULL DEFAULT 'created', `verified_at` datetime DEFAULT NULL,
-  `created` datetime NOT NULL, `modified` datetime DEFAULT NULL, PRIMARY KEY (`id`), UNIQUE KEY `idx_kaar_payment_idem` (`idempotency_key`), KEY `idx_kaar_payment_booking` (`booking_id`)
+  `created` datetime NOT NULL, `modified` datetime DEFAULT NULL, PRIMARY KEY (`id`), UNIQUE KEY `idx_kaar_payment_idem` (`idempotency_key`), KEY `idx_kaar_payment_booking` (`booking_id`), KEY `idx_kaar_payment_order` (`provider_order_id`), KEY `idx_kaar_payment_provider` (`provider_payment_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `#__kaar_webhook_events` (
@@ -224,13 +225,18 @@ CREATE TABLE IF NOT EXISTS `#__kaar_refunds` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT, `payment_id` bigint unsigned NOT NULL, `provider_refund_id` varchar(190) NOT NULL DEFAULT '',
   `idempotency_key` varchar(100) NOT NULL, `amount` decimal(14,2) NOT NULL, `currency` char(3) NOT NULL DEFAULT 'INR',
   `status` varchar(32) NOT NULL DEFAULT 'created', `reason` varchar(500) NOT NULL DEFAULT '', `created_by` int unsigned NOT NULL DEFAULT 0,
-  `created` datetime NOT NULL, `modified` datetime DEFAULT NULL, PRIMARY KEY (`id`), UNIQUE KEY `idx_kaar_refund_idem` (`idempotency_key`), KEY `idx_kaar_refund_payment` (`payment_id`)
+  `created` datetime NOT NULL, `modified` datetime DEFAULT NULL, `price_reduction` decimal(14,2) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`), UNIQUE KEY `idx_kaar_refund_idem` (`idempotency_key`), KEY `idx_kaar_refund_payment` (`payment_id`), KEY `idx_kaar_refund_provider` (`provider_refund_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `#__kaar_invoices` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT, `booking_id` bigint unsigned NOT NULL, `invoice_number` varchar(64) NOT NULL,
   `snapshot_json` longtext NOT NULL, `total_amount` decimal(14,2) NOT NULL, `currency` char(3) NOT NULL DEFAULT 'INR',
   `issued_at` datetime NOT NULL, `created` datetime NOT NULL, PRIMARY KEY (`id`), UNIQUE KEY `idx_kaar_invoice_number` (`invoice_number`), UNIQUE KEY `idx_kaar_invoice_booking` (`booking_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `#__kaar_invoice_counters` (
+  `series` varchar(16) NOT NULL, `last_number` int unsigned NOT NULL DEFAULT 0, PRIMARY KEY (`series`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `#__kaar_rides` (

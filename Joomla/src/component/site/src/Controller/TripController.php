@@ -18,7 +18,7 @@ final class TripController extends BaseController
     public function pay(): void
     {
         $this->withBooking(function (Services $services, array $booking): void {
-            $order = $services->payments()->startOnline($booking);
+            $order = $services->payments()->startOnline($booking, $this->input->post->getCmd('choice', ''));
             $this->app->setUserState('com_kaarbooking.trip.razorpay', $order);
         });
     }

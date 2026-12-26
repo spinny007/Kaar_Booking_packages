@@ -19,9 +19,9 @@
         <field name="payment" type="list" label="COM_KAARBOOKING_FILTER_ALL_PAYMENTS" class="js-select-submit-on-change">
             <option value="">COM_KAARBOOKING_FILTER_ALL_PAYMENTS</option>
             <option value="unpaid">COM_KAARBOOKING_PAYMENT_UNPAID</option>
-            <option value="pending">COM_KAARBOOKING_PAYMENT_PENDING</option>
+            <option value="part_paid">COM_KAARBOOKING_PAYMENT_PART_PAID</option>
             <option value="paid">COM_KAARBOOKING_PAYMENT_PAID</option>
-            <option value="failed">COM_KAARBOOKING_PAYMENT_FAILED</option>
+            <option value="part_refunded">COM_KAARBOOKING_PAYMENT_PART_REFUNDED</option>
             <option value="refunded">COM_KAARBOOKING_PAYMENT_REFUNDED</option>
         </field>
         <field name="source" type="list" label="COM_KAARBOOKING_FILTER_ALL_SOURCES" class="js-select-submit-on-change">

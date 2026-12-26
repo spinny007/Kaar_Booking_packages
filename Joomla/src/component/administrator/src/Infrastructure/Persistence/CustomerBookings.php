@@ -32,7 +32,7 @@ final class CustomerBookings
         $closed = "b.status IN ('completed', 'cancelled', 'rejected', 'no_show')";
 
         return $this->db->setQuery(
-            'SELECT b.id, b.reference, b.origin_text, b.destination_text, b.departure_at, b.return_at, b.status, b.payment_status, b.total_amount, b.currency, b.attention_code, '
+            'SELECT b.id, b.reference, b.origin_text, b.destination_text, b.departure_at, b.return_at, b.status, b.payment_status, b.total_amount, b.deposit_amount, b.amount_paid, b.amount_refunded, b.price_reduction, b.currency, b.attention_code, '
             . $assigned('vehicle', '#__kaar_vehicles', "TRIM(CONCAT(r.make, ' ', r.model, ', ', r.registration_number))") . ', ' . $assigned('driver', '#__kaar_drivers', 'r.display_name')
             . ' FROM #__kaar_bookings AS b WHERE ' . $this->owned($userId)
             . ' ORDER BY ' . $closed . ', IF(' . $closed . ', NULL, b.departure_at), b.departure_at DESC, b.id DESC',
@@ -85,6 +85,14 @@ final class CustomerBookings
     {
         return $this->db->setQuery(
             "SELECT provider, provider_payment_id, amount, currency, verified_at FROM #__kaar_payments WHERE status IN ('captured', 'verified') AND booking_id = " . $bookingId . ' ORDER BY id'
+        )->loadAssocList() ?: [];
+    }
+
+    /** @return list<array<string, mixed>> Money given back or on its way */
+    public function refunds(int $bookingId): array
+    {
+        return $this->db->setQuery(
+            "SELECT r.amount, r.currency, r.status, r.created FROM #__kaar_refunds r INNER JOIN #__kaar_payments p ON p.id = r.payment_id WHERE r.status IN ('pending', 'processed') AND p.booking_id = " . $bookingId . ' ORDER BY r.id'
         )->loadAssocList() ?: [];
     }
 

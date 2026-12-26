@@ -1,8 +1,72 @@
 import 'package:flutter/material.dart';
-import '../../core/api/api_client.dart';
 
-enum AppRole { customer, driver }
-class HomeScreen extends StatefulWidget { const HomeScreen({super.key,required this.api,required this.onSignedOut}); final ApiClient api; final VoidCallback onSignedOut; @override State<HomeScreen> createState()=>_HomeScreenState(); }
-class _HomeScreenState extends State<HomeScreen>{AppRole role=AppRole.customer;@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:Text(role==AppRole.customer?'Customer dashboard':'Driver dashboard'),actions:[PopupMenuButton<AppRole>(initialValue:role,onSelected:(value)=>setState(()=>role=value),itemBuilder:(_)=>const[PopupMenuItem(value:AppRole.customer,child:Text('Customer mode')),PopupMenuItem(value:AppRole.driver,child:Text('Driver mode'))]),IconButton(onPressed:()async{await widget.api.logout();widget.onSignedOut();},icon:const Icon(Icons.logout))]),body:role==AppRole.customer?const _CustomerHome():const _DriverHome());}
-class _CustomerHome extends StatelessWidget{const _CustomerHome();@override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(16),children:[const Card(child:ListTile(leading:Icon(Icons.verified_user_outlined),title:Text('Identity and KYC'),subtitle:Text('Verify email and upload address proof'))),const Card(child:ListTile(leading:Icon(Icons.calendar_month),title:Text('Book a future vehicle'),subtitle:Text('One-way, round-trip, airport, hourly or day booking'))),const Card(child:ListTile(leading:Icon(Icons.tour),title:Text('Holiday packages'),subtitle:Text('Bus, full vehicle and seat packages'))),const Card(child:ListTile(leading:Icon(Icons.local_taxi),title:Text('Online driver'),subtitle:Text('Realtime rides become available when dispatch is configured')))]);}
-class _DriverHome extends StatelessWidget{const _DriverHome();@override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(16),children:[const Card(child:ListTile(leading:Icon(Icons.badge_outlined),title:Text('Driver compliance'),subtitle:Text('Documents, expiry and work eligibility'))),const Card(child:ListTile(leading:Icon(Icons.toggle_on),title:Text('Availability'),subtitle:Text('Go online only when eligible'))),const Card(child:ListTile(leading:Icon(Icons.route),title:Text('Assigned and active rides'),subtitle:Text('Offers, arrival, trip PIN, start and completion')))]);}
+import '../../core/api/api_client.dart';
+import '../../core/payment/payment_launcher.dart';
+import '../../core/ui/format.dart';
+import '../account/account_screen.dart';
+import '../booking_form/booking_form_screen.dart';
+import '../bookings/bookings_screen.dart';
+import '../driver/driver_screen.dart';
+
+/// Customer screens for everyone, and the driving tab for people the office has registered as drivers.
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key, required this.api, required this.payments});
+
+  final ApiClient api;
+  final PaymentLauncher payments;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  String _tab = 'bookings';
+  bool _driver = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _findRole();
+  }
+
+  /// This only decides which tab to show. The server checks the role again on every request.
+  Future<void> _findRole() async {
+    try {
+      final trips = (await widget.api.get('driver/trips'))['data'] as List;
+      if (!mounted) return;
+      setState(() {
+        _driver = true;
+        if (trips.isNotEmpty) _tab = 'driving';
+      });
+    } catch (_) {
+      // Not a driver, or no connection. The other tabs report a missing connection themselves.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final tabs = <String, (IconData, String, Widget Function())>{
+      'bookings': (Icons.list_alt, t.tabBookings, () => BookingsScreen(api: widget.api, payments: widget.payments, onBook: () => setState(() => _tab = 'book'))),
+      'book': (Icons.add_road, t.tabBook, () => BookingFormScreen(api: widget.api, onSent: _openNew)),
+      if (_driver) 'driving': (Icons.directions_car, t.tabDriving, () => DriverScreen(api: widget.api)),
+      'account': (Icons.person_outline, t.tabAccount, () => AccountScreen(api: widget.api)),
+    };
+    final names = tabs.keys.toList();
+
+    return Scaffold(
+      appBar: AppBar(title: Text(tabs[_tab]!.$2)),
+      body: SafeArea(child: tabs[_tab]!.$3()),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: names.indexOf(_tab),
+        onDestinationSelected: (index) => setState(() => _tab = names[index]),
+        destinations: [for (final (icon, label, _) in tabs.values) NavigationDestination(icon: Icon(icon), label: label)],
+      ),
+    );
+  }
+
+  void _openNew(String reference) {
+    setState(() => _tab = 'bookings');
+    openBooking(context, widget.api, widget.payments, reference);
+  }
+}

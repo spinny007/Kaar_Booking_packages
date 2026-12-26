@@ -1,4 +1,4 @@
-# Kaar Booking 0.12 user guide
+# Kaar Booking 0.13 user guide
 
 This guide takes you from an empty installation to a completed trip. Open Kaar Booking from **Components → Kaar Booking**.
 
@@ -13,7 +13,8 @@ Open **Bookings → Options**.
 | Section | What to set |
 |---|---|
 | Booking | Currency, business time zone, office email, how long a quote is valid, tax, terms page, with driver or self-drive |
-| Payments | Razorpay mode and public key, or your UPI ID, QR image and instructions |
+| Payments | Razorpay mode and public key, or your UPI ID, QR image and instructions. **Deposit (%)** asks for a part of the price first. |
+| Invoices | Business name, address, GSTIN and numbering. Ask your accountant to confirm the tax rate, numbering and text first. |
 | Privacy | Folder for private papers, outside the public website folder |
 | API | Switch on only what the mobile app uses |
 | Maps | Google Maps key, only needed for live rides |
@@ -78,20 +79,34 @@ The bookings desk has four tabs:
 
 Search looks in all tabs. Open a booking and follow the next step:
 
-1. **Set price.** Change the figures if needed and select **Send quote**. The customer gets an email with a payment link. If there is no email address, copy **Customer payment link** and send it yourself.
-2. **Payment.** Online payments are recorded for you. For UPI or bank, check that the money is in your account, enter its reference and select **Record full payment**. A screenshot is not proof.
+1. **Set price.** Change the figures and the deposit if needed and select **Send quote**. The customer gets an email with a payment link. If there is no email address, copy **Customer payment link** and send it yourself.
+2. **Payment.** Online payments are recorded for you. For UPI or bank, check that the money is in your account, enter the amount and its reference and select **Record payment**. A screenshot is not proof. After a deposit, the booking shows what is still to pay.
 3. **Confirm and assign.** Choose a vehicle and driver. The ones you cannot use show why. The customer and driver get an email.
-4. **Start trip**, then **Complete trip**.
+4. **Start trip**, then **Complete trip**. The driver can also do this in the app.
+5. **Issue invoice.** Check the customer's name and address first. An invoice cannot be changed.
 
 To swap a vehicle or driver, open **Change vehicle or driver**. To stop a booking, open **Cancel or reject**.
+
+### Refunds
+
+Open the booking, find the payment under **Payments** and open **Refund**.
+
+- **Paid online:** enter the amount and select **Send refund**. Razorpay sends the money back.
+- **Paid to the office:** send the money first. Then enter its reference and select **Record refund**.
+- Tick **Lower the price too** when the trip becomes cheaper. Without it, the customer has to pay the amount again.
+
+The customer gets an email.
 
 ### Warnings
 
 | Warning | What to do |
 |---|---|
 | Wants to cancel | The customer asks to cancel a paid booking. Cancel it, or agree something else and select **Mark as resolved**. |
-| Refund due | Refund in Razorpay or your bank, then select **Mark as resolved** and note what you did. |
-| Paid twice, paid after closing, payment does not match | Check the payment in Razorpay, refund if needed, then mark it as resolved. |
+| Refund due | Refund the payment on the booking. |
+| Paid twice, paid after closing, payment does not match | Check the payment in Razorpay, refund it on the booking if needed, then mark it as resolved. |
+| Refund failed | Razorpay could not send the money. Try again, or pay the customer another way and record that. |
+| Refund not confirmed | Razorpay did not answer. Select **Check refund**. Do not send another refund. |
+| Credit note due | You refunded after the invoice. Your accountant has to issue a credit note, because Kaar Booking does not make them. |
 | Papers not valid | A paper of the vehicle or driver expires before the trip ends. Assign another one or renew the paper. |
 
 **Messages** on the booking shows which emails were sent. **Send unsent messages** tries again.
@@ -110,7 +125,8 @@ A paper opens for viewing only and every opening is recorded. There is no downlo
 
 - **Book a vehicle:** trip, vehicle with estimated price, and contact details on one page.
 - **Packages:** your published packages with a **Book** link.
-- **My bookings:** for signed-in customers. They can pay, print a receipt and cancel. An unpaid booking is cancelled at once. For a paid one you get a request.
+- **My bookings:** for signed-in customers. They can pay, print a receipt or invoice, and cancel. An unpaid booking is cancelled at once. If you have their money, you get a request.
+- **The Android app:** the same for customers, and **Driving** for drivers. To give a driver access, choose their **Joomla account** in the driver record.
 - **The link in each email** opens that booking without an account until 30 days after the trip.
 
 To add these pages, create menu items of type **Kaar Booking**. The modules **Kaar Booking Form** and **Kaar Package Grid** can be placed in any module position. In Metro Page Builder, publish the module first, then add Metro's **Joomla Module** block and choose it by ID.
@@ -136,6 +152,6 @@ To add these pages, create menu items of type **Kaar Booking**. The modules **Ka
 
 - Remove the sample data.
 - Use HTTPS and keep backups that you have tried to restore.
-- Make one Razorpay test-mode payment, including its webhook.
+- Make one Razorpay test-mode payment and one refund, including their webhooks. Your developer adds the payment and refund events in Razorpay.
 - Have your terms, refund rules and handling of identity papers checked for your location.
 - Live rides and the driver map are not ready for real use. Leave them switched off.

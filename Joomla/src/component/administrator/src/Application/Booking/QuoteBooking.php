@@ -12,9 +12,11 @@ use KaarBooking\Component\KaarBooking\Administrator\Application\Notification\Boo
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\BookingAccess;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\BookingStatus;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\TripTime;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Payment\Balance;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Pricing\Money;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Pricing\PriceCalculator;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Pricing\PriceInputs;
+use KaarBooking\Component\KaarBooking\Administrator\Infrastructure\Persistence\BookingMoney;
 use KaarBooking\Component\KaarBooking\Administrator\Infrastructure\Persistence\BookingRepository;
 
 /** Sets or replaces the price and asks the customer to pay it. */
@@ -25,6 +27,7 @@ final class QuoteBooking
     public function __construct(
         private readonly DatabaseInterface $db,
         private readonly BookingRepository $bookings,
+        private readonly BookingMoney $money,
         private readonly BookingNotifier $notifier,
         private readonly PriceCalculator $calculator,
         private readonly TripTime $time,
@@ -34,9 +37,10 @@ final class QuoteBooking
 
     /**
      * @param array<string, mixed> $priceInput
+     * @param float $depositPercent Part of the price that is due before the booking is confirmed. Zero asks for the full price.
      * @return array<string, mixed>
      */
-    public function execute(int $bookingId, array $priceInput, int $validHours, int $actorId, ?int $version = null): array
+    public function execute(int $bookingId, array $priceInput, int $validHours, int $actorId, ?int $version = null, float $depositPercent = 0): array
     {
         $price = $this->calculator->calculate($priceInput);
 
@@ -45,7 +49,11 @@ final class QuoteBooking
             throw new \DomainException('Enter a price above zero.');
         }
 
-        $booking = $this->bookings->transactional(function () use ($bookingId, $price, $validHours, $actorId, $version): array {
+        if ($depositPercent < 0 || $depositPercent > 100) {
+            throw new \DomainException('Enter a deposit between 0 and 100 percent.');
+        }
+
+        $booking = $this->bookings->transactional(function () use ($bookingId, $price, $validHours, $actorId, $version, $depositPercent): array {
             $booking = $this->bookings->lock($bookingId, $version);
 
             if (!in_array($booking['status'], self::QUOTABLE, true)) {
@@ -60,8 +68,9 @@ final class QuoteBooking
             }
 
             $expires = min($now->modify('+' . max(1, min(720, $validHours)) . ' hours'), $departure);
-            $snapshot = json_encode(['version' => 2, 'currency' => (string) $booking['currency']] + $price, JSON_THROW_ON_ERROR);
+            $snapshot = json_encode(['version' => 2, 'currency' => (string) $booking['currency'], 'depositPercent' => $depositPercent] + $price, JSON_THROW_ON_ERROR);
             $total = Money::toDecimal($price['totalMinor']);
+            $deposit = Balance::depositFor($price['totalMinor'], $depositPercent);
             $this->bookings->closeQuotes($bookingId, 'superseded');
             $quote = (object) [
                 'booking_id' => $bookingId,
@@ -70,6 +79,7 @@ final class QuoteBooking
                 'product_type' => $booking['product_type'],
                 'pricing_snapshot' => $snapshot,
                 'total_amount' => $total,
+                'deposit_amount' => Money::toDecimal($deposit),
                 'currency' => $booking['currency'],
                 'status' => 'active',
                 'expires_at' => $expires->format(TripTime::SQL),
@@ -80,9 +90,15 @@ final class QuoteBooking
             $fields = [
                 'pricing_snapshot' => $snapshot,
                 'total_amount' => $total,
+                'deposit_amount' => Money::toDecimal($deposit),
                 'access_nonce' => $booking['access_nonce'] ?: BookingAccess::newNonce(),
             ];
-            $reason = 'Quote sent: ' . Money::format($price['totalMinor'], (string) $booking['currency']);
+            $fields = $this->money->sums($fields + $booking) + $fields;
+            $reason = 'Quote sent: ' . Money::format($price['totalMinor'], (string) $booking['currency']) . ($deposit > 0 ? ', deposit ' . Money::format($deposit, (string) $booking['currency']) : '');
+
+            if (Balance::of($fields + $booking)->kept() > 0 && Balance::of($fields + $booking)->dueToConfirm() === 0) {
+                throw new \DomainException('The customer has already paid this much. Refund the difference first, then send the new price.');
+            }
 
             if ($booking['status'] === BookingStatus::PendingPayment->value) {
                 $booking = $this->bookings->update($booking, $fields, $actorId);
@@ -128,6 +144,14 @@ final class QuoteBooking
         $plan = PriceInputs::choose($plans, (int) $booking['vehicle_type_id'], (string) $booking['service_type']);
 
         return $plan ? PriceInputs::fromPlan($plan, $days, (string) $booking['driver_mode']) : PriceInputs::blank($days, $tax);
+    }
+
+    /** @param array<string, mixed> $booking */
+    public function suggestDeposit(array $booking): float
+    {
+        $saved = json_decode((string) ($booking['pricing_snapshot'] ?? ''), true);
+
+        return (float) ($saved['depositPercent'] ?? $this->params->get('deposit_percent', 0));
     }
 
     private function uuid(): string

@@ -102,6 +102,12 @@ final class BookingsController extends BaseJsonController
         $this->respond(['data' => BookingJson::quote($booking, $quote, gmdate(TripTime::SQL))]);
     }
 
+    public function invoice(): never
+    {
+        $invoice = $this->services()->money()->invoice((int) $this->own()['id']) ?? $this->fail(404, 'no_invoice', 'There is no invoice for this booking.');
+        $this->respond(['data' => BookingJson::invoice(json_decode((string) $invoice['snapshot_json'], true, 64, JSON_THROW_ON_ERROR))]);
+    }
+
     /** Sending this again after it worked gives the same answer. */
     public function cancel(): never
     {
@@ -143,6 +149,8 @@ final class BookingsController extends BaseJsonController
             $services->bookings()->activeQuote((int) $booking['id']),
             $own->assignment($booking),
             $own->payments((int) $booking['id']),
+            $own->refunds((int) $booking['id']),
+            $services->money()->invoice((int) $booking['id']),
             $services->payments()->onlineAvailable(),
             gmdate(TripTime::SQL)
         );

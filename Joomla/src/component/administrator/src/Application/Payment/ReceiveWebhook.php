@@ -16,10 +16,10 @@ final class ReceiveWebhook
     public const DUPLICATE = 'duplicate';
     public const BUSY = 'busy';
 
-    /** A run that has not finished by now has died. Repeating it is safe because recordCapture() is. */
+    /** A run that has not finished by now has died. Repeating it is safe because recordCapture() and report() are. */
     private const STALE_SECONDS = 120;
 
-    public function __construct(private readonly DatabaseInterface $db, private readonly PaymentService $payments)
+    public function __construct(private readonly DatabaseInterface $db, private readonly PaymentService $payments, private readonly RefundPayment $refunds)
     {
     }
 
@@ -62,6 +62,8 @@ final class ReceiveWebhook
             // Other events, such as a failed attempt, change nothing: the customer can still pay the same order.
             if (($payload['event'] ?? '') === 'payment.captured') {
                 $this->captured($payload['payload']['payment']['entity'] ?? []);
+            } elseif (str_starts_with((string) ($payload['event'] ?? ''), 'refund.')) {
+                $this->refunds->report((array) ($payload['payload']['refund']['entity'] ?? []));
             }
         } catch (\Throwable $error) {
             $this->finish($event, 'failed');

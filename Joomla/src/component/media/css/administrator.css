@@ -44,6 +44,10 @@
 .kaar-desk__choice.is-blocked { background: var(--kaar-admin-surface); color: var(--kaar-admin-muted); cursor: not-allowed; }
 .kaar-desk__cancel { margin-block-start: 1.25rem; }
 .kaar-desk details > summary { min-height: 2.75rem; padding-block: .6rem; cursor: pointer; }
+.kaar-desk__money { margin-block-start: 1.75rem; }
+.kaar-desk__money .kaar-rows li { align-items: center; }
+.kaar-desk__money .kaar-rows form { margin: 0; }
+.kaar-desk__refund[open] { grid-column: 1 / -1; }
 .kaar-desk__log { display: grid; gap: .5rem; padding: 0; list-style: none; }
 .kaar-desk__log small { display: block; color: var(--kaar-admin-muted); }
 @media (max-width: 61.98rem) { .kaar-desk__columns { grid-template-columns: minmax(0, 1fr); } }
@@ -117,3 +121,4 @@
 .kaar-calendar__open .kaar-trip { border-color: #b45309; background: #fef3c7; color: #1f1300; }
 .kaar-calendar .kaar-trip--conflict { border-color: #b91c1c; background: #fee2e2; color: #450a0a; }
 .kaar-trip__problem { font-weight: 700 !important; }
+.kaar-booking .alert .form-label { color: inherit; }

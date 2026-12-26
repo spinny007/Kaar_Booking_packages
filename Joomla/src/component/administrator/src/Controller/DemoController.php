@@ -257,7 +257,17 @@ final class DemoController extends BaseController
                     'modified' => null,
                     'version' => 1,
                 ];
+                $booking->amount_paid = $paymentStatus === 'paid' ? $amount : 0;
                 $db->insertObject('#__kaar_bookings', $booking, 'id');
+
+                if ($paymentStatus === 'paid') {
+                    $payment = (object) [
+                        'booking_id' => (int) $booking->id, 'provider' => 'manual', 'provider_payment_id' => 'DEMO-PAY-' . $reference, 'idempotency_key' => 'demo:' . $reference,
+                        'amount' => $amount, 'currency' => 'INR', 'status' => 'verified', 'verified_at' => $created, 'created' => $created,
+                    ];
+                    $db->insertObject('#__kaar_payments', $payment, 'id');
+                }
+
                 $history = (object) [
                     'booking_id' => (int) $booking->id,
                     'from_status' => null,

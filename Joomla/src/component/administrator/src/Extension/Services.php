@@ -27,8 +27,10 @@ use KaarBooking\Component\KaarBooking\Administrator\Application\Fleet\FleetCalen
 use KaarBooking\Component\KaarBooking\Administrator\Application\Fleet\FleetReadiness;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Notification\BookingNotifier;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Notification\TripLink;
+use KaarBooking\Component\KaarBooking\Administrator\Application\Payment\IssueInvoice;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Payment\PaymentService;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Payment\ReceiveWebhook;
+use KaarBooking\Component\KaarBooking\Administrator\Application\Payment\RefundPayment;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Security\ApiSessionAuthenticator;
 use KaarBooking\Component\KaarBooking\Administrator\Application\Security\RateLimiter;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\AllocationPolicy;
@@ -38,6 +40,7 @@ use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\TripTime;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Compliance\ComplianceEvaluator;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Pricing\PriceCalculator;
 use KaarBooking\Component\KaarBooking\Administrator\Infrastructure\Payment\RazorpayGateway;
+use KaarBooking\Component\KaarBooking\Administrator\Infrastructure\Persistence\BookingMoney;
 use KaarBooking\Component\KaarBooking\Administrator\Infrastructure\Persistence\BookingRepository;
 use KaarBooking\Component\KaarBooking\Administrator\Infrastructure\Persistence\CustomerBookings;
 
@@ -75,6 +78,21 @@ final class Services
         return $this->share(BookingRepository::class, fn () => new BookingRepository($this->db()));
     }
 
+    public function money(): BookingMoney
+    {
+        return new BookingMoney($this->db());
+    }
+
+    public function refunds(): RefundPayment
+    {
+        return new RefundPayment($this->db(), $this->bookings(), $this->money(), $this->notifier(), $this->gateway());
+    }
+
+    public function invoices(): IssueInvoice
+    {
+        return new IssueInvoice($this->db(), $this->bookings(), $this->money(), $this->notifier(), $this->time(), $this->params());
+    }
+
     public function links(): TripLink
     {
         return $this->share(TripLink::class, fn () => new TripLink(new BookingAccess((string) $this->app()->get('secret')), $this->bookings()));
@@ -101,7 +119,7 @@ final class Services
 
     public function quote(): QuoteBooking
     {
-        return new QuoteBooking($this->db(), $this->bookings(), $this->notifier(), new PriceCalculator(), $this->time(), $this->params());
+        return new QuoteBooking($this->db(), $this->bookings(), $this->money(), $this->notifier(), new PriceCalculator(), $this->time(), $this->params());
     }
 
     public function compliance(): ComplianceRecalculationService
@@ -151,7 +169,7 @@ final class Services
 
     public function payments(): PaymentService
     {
-        return new PaymentService($this->db(), $this->bookings(), $this->notifier(), $this->gateway(), $this->params());
+        return new PaymentService($this->db(), $this->bookings(), $this->money(), $this->notifier(), $this->gateway(), $this->params());
     }
 
     public function apiSessions(): ApiSessionAuthenticator
@@ -161,7 +179,7 @@ final class Services
 
     public function webhook(): ReceiveWebhook
     {
-        return new ReceiveWebhook($this->db(), $this->payments());
+        return new ReceiveWebhook($this->db(), $this->payments(), $this->refunds());
     }
 
     public function driverTrips(): DriverTrips

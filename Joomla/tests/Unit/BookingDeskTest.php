@@ -73,6 +73,8 @@ final class BookingDeskTest extends TestCase
         yield 'new request' => ['cancel', 'pending_admin_review', 'unpaid', null, $later];
         yield 'quoted and unpaid' => ['cancel', 'pending_payment', 'unpaid', null, $later];
         yield 'paid' => ['request', 'paid_pending_confirmation', 'paid', null, $later];
+        yield 'price raised after a deposit' => ['request', 'pending_payment', 'part_paid', null, $later];
+        yield 'refunded in full' => ['cancel', 'pending_payment', 'refunded', null, $later];
         yield 'vehicle assigned' => ['request', 'allocated', 'paid', null, $later];
         yield 'papers warning is not the customer\'s problem' => ['request', 'allocated', 'paid', 'resource_non_compliant', $later];
         yield 'already asked' => ['', 'allocated', 'paid', 'cancel_requested', $later];

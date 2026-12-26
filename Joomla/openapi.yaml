@@ -1,14 +1,14 @@
 openapi: 3.1.0
 info:
   title: Kaar Booking API
-  version: 1.1.0
+  version: 1.2.0
   summary: Scheduled vehicle and package bookings for customers and drivers.
   license:
     name: GPL-2.0-or-later
     identifier: GPL-2.0-or-later
   description: |
     The contract of `/api/index.php/v1/kaar`. `API_CONTRACT.md` explains the rules behind it.
-    `tests/E2e/phase3.php` checks real responses against this file.
+    `tests/E2e/phase3.php` and `phase4.php` check real responses against this file.
 
     - Money is an integer in the smallest unit of its currency, for example paise.
     - Times in requests need an offset. Times in responses are UTC and end in `Z`.
@@ -89,11 +89,11 @@ paths:
     get:
       operationId: listPackages
       tags: [Discovery]
-      summary: Published packages
+      summary: Packages that can be booked now
       security: []
       responses:
         '200':
-          description: All published packages.
+          description: The packages.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/PackagesResponse'}
@@ -400,6 +400,22 @@ paths:
         '401': {$ref: '#/components/responses/Problem'}
         '404': {$ref: '#/components/responses/Problem'}
         4XX: {$ref: '#/components/responses/Problem'}
+  /bookings/{reference}/invoice:
+    parameters:
+      - $ref: '#/components/parameters/Reference'
+    get:
+      operationId: getInvoice
+      tags: [Bookings]
+      summary: The invoice of a completed trip
+      responses:
+        '200':
+          description: The invoice as it was issued. It never changes.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InvoiceResponse'}
+        '401': {$ref: '#/components/responses/Problem'}
+        '404': {$ref: '#/components/responses/Problem'}
+        4XX: {$ref: '#/components/responses/Problem'}
   /bookings/{reference}/cancel:
     parameters:
       - $ref: '#/components/parameters/Reference'
@@ -432,7 +448,7 @@ paths:
       operationId: createPaymentOrder
       tags: [Payments]
       summary: Start an online payment
-      description: Asking twice returns the same order until the price changes.
+      description: Asking twice returns the same order until the price or the amount paid changes.
       requestBody:
         required: true
         content:
@@ -442,6 +458,10 @@ paths:
               required: [bookingReference]
               properties:
                 bookingReference: {type: string}
+                choice:
+                  type: string
+                  enum: [deposit, full, balance]
+                  description: A `code` from `paymentChoices` of the booking. Without it the first one is used.
       responses:
         '201':
           description: The order to open in Razorpay Checkout.
@@ -486,7 +506,7 @@ paths:
       operationId: receivePaymentEvent
       tags: [Payments]
       summary: Events from Razorpay
-      description: Each event is handled once. An event for an order of another shop is accepted and ignored.
+      description: Send `payment.captured`, `refund.created`, `refund.processed` and `refund.failed`. Each event is handled once. An event for an order of another shop is accepted and ignored.
       security:
         - razorpaySignature: []
       parameters:
@@ -734,7 +754,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, title, alias, summary, duration_days, duration_nights, booking_mode, capacity, base_price, currency, items, images]
+            required: [id, title, alias, summary, duration_days, duration_nights, booking_mode, capacity, base_price, currency, items, images, total]
             properties:
               id: {type: integer}
               title: {type: string}
@@ -744,7 +764,7 @@ components:
               duration_nights: {type: integer}
               booking_mode: {type: string}
               capacity: {type: [integer, 'null']}
-              base_price: {type: string, description: 'Decimal text without tax. Use /estimates for the price to show.'}
+              base_price: {type: string, description: 'Decimal text without tax. Show `total` instead.'}
               currency: {type: string}
               items:
                 type: array
@@ -758,6 +778,9 @@ components:
               images:
                 type: array
                 items: {type: string}
+              total:
+                allOf: [{$ref: '#/components/schemas/Money'}]
+                description: Price with tax for one person when `booking_mode` is `per_seat`, otherwise for the whole group.
         meta: {$ref: '#/components/schemas/Meta'}
     EstimateRequest:
       type: object
@@ -958,11 +981,11 @@ components:
         meta: {$ref: '#/components/schemas/Meta'}
     BookingSummary:
       type: object
-      required: [reference, status, paymentStatus, productType, serviceType, origin, destination, stops, departureAt, returnAt, passengers, driverMode, vehicleTypeId, packageId, total, cancellation, cancellationRequested, createdAt]
+      required: [reference, status, paymentStatus, productType, serviceType, origin, destination, stops, departureAt, returnAt, passengers, driverMode, vehicleTypeId, packageId, total, paid, balance, cancellation, cancellationRequested, createdAt]
       properties:
         reference: {type: string}
         status: {$ref: '#/components/schemas/BookingStatus'}
-        paymentStatus: {type: string, enum: [unpaid, paid]}
+        paymentStatus: {type: string, enum: [unpaid, part_paid, paid, part_refunded, refunded]}
         productType: {type: string}
         serviceType: {type: string}
         origin: {type: string}
@@ -980,6 +1003,12 @@ components:
         total:
           description: Null until the office sets a price.
           anyOf: [{$ref: '#/components/schemas/Money'}, {type: 'null'}]
+        paid:
+          description: Payments minus refunds.
+          $ref: '#/components/schemas/Money'
+        balance:
+          description: What is still to pay. Zero when the trip will not run. Null until the office sets a price.
+          anyOf: [{$ref: '#/components/schemas/Money'}, {type: 'null'}]
         cancellation:
           type: string
           enum: [cancel, request, none]
@@ -991,10 +1020,20 @@ components:
       allOf:
         - $ref: '#/components/schemas/BookingSummary'
         - type: object
-          required: [payable, onlinePayment, quote, payments, vehicle, driver]
+          required: [payable, onlinePayment, paymentChoices, quote, payments, refunds, invoice, vehicle, driver]
           properties:
-            payable: {type: boolean, description: The office waits for a payment and the price is still valid.}
+            payable: {type: boolean, description: There is something to pay now.}
             onlinePayment: {type: boolean, description: The payment routes can be used now.}
+            paymentChoices:
+              type: array
+              description: The amounts the customer can choose to pay now, the usual one first. Empty when nothing can be paid.
+              items:
+                type: object
+                required: [code, total]
+                additionalProperties: false
+                properties:
+                  code: {type: string, enum: [deposit, full, balance]}
+                  total: {$ref: '#/components/schemas/Money'}
             quote:
               anyOf: [{$ref: '#/components/schemas/Quote'}, {type: 'null'}]
             payments:
@@ -1008,6 +1047,25 @@ components:
                   reference: {type: string}
                   total: {$ref: '#/components/schemas/Money'}
                   receivedAt: {$ref: '#/components/schemas/UtcTime'}
+            refunds:
+              type: array
+              items:
+                type: object
+                required: [status, total, createdAt]
+                additionalProperties: false
+                properties:
+                  status: {type: string, enum: [pending, processed]}
+                  total: {$ref: '#/components/schemas/Money'}
+                  createdAt: {$ref: '#/components/schemas/UtcTime'}
+            invoice:
+              anyOf:
+                - type: object
+                  required: [number, issuedAt]
+                  additionalProperties: false
+                  properties:
+                    number: {type: string}
+                    issuedAt: {$ref: '#/components/schemas/UtcTime'}
+                - type: 'null'
             vehicle:
               anyOf: [{$ref: '#/components/schemas/AssignedVehicle'}, {type: 'null'}]
             driver:
@@ -1037,7 +1095,7 @@ components:
         registrationNumber: {type: string}
     Quote:
       type: object
-      required: [lines, days, includedKm, total, expiresAt, payable]
+      required: [lines, days, includedKm, total, deposit, expiresAt, payable]
       additionalProperties: false
       properties:
         lines:
@@ -1052,6 +1110,9 @@ components:
         days: {type: [integer, 'null']}
         includedKm: {type: [number, 'null']}
         total: {$ref: '#/components/schemas/Money'}
+        deposit:
+          description: What confirms the booking. Null when the full price is due.
+          anyOf: [{$ref: '#/components/schemas/Money'}, {type: 'null'}]
         expiresAt: {$ref: '#/components/schemas/UtcTime'}
         payable: {type: boolean}
     BookingsResponse:
@@ -1087,6 +1148,53 @@ components:
       required: [data, meta]
       properties:
         data: {$ref: '#/components/schemas/Quote'}
+        meta: {$ref: '#/components/schemas/Meta'}
+    InvoiceParty:
+      type: object
+      required: [name, address, taxId]
+      additionalProperties: false
+      properties:
+        name: {type: string}
+        address: {type: string}
+        taxId: {type: string}
+    InvoiceResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [number, issuedOn, seller, buyer, trip, serviceCode, note, lines, taxPercent, beforeTax, tax, total]
+          additionalProperties: false
+          properties:
+            number: {type: string, maxLength: 16}
+            issuedOn: {type: string, format: date}
+            seller: {$ref: '#/components/schemas/InvoiceParty'}
+            buyer: {$ref: '#/components/schemas/InvoiceParty'}
+            trip:
+              type: object
+              required: [reference, origin, destination, departure]
+              additionalProperties: false
+              properties:
+                reference: {type: string}
+                origin: {type: string}
+                destination: {type: string}
+                departure: {type: string, format: date}
+            serviceCode: {type: string}
+            note: {type: string}
+            lines:
+              type: array
+              items:
+                type: object
+                required: [code, title, total]
+                additionalProperties: false
+                properties:
+                  code: {type: string, enum: [base_fare, distance, driver_allowance, tolls, discount, package, price_reduction]}
+                  title: {type: string, description: Empty unless the item has its own name.}
+                  total: {$ref: '#/components/schemas/Money'}
+            taxPercent: {type: number}
+            beforeTax: {$ref: '#/components/schemas/Money'}
+            tax: {$ref: '#/components/schemas/Money'}
+            total: {$ref: '#/components/schemas/Money'}
         meta: {$ref: '#/components/schemas/Meta'}
     PaymentOrderResponse:
       type: object

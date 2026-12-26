@@ -54,7 +54,7 @@ OTP, access and refresh tokens are accepted only over HTTPS in production. Token
 
 `POST v1/kaar/bookings` accepts `serviceType`, `origin`, `destination`, `departureAt`, `returnAt`, `passengers`, `vehicleTypeId`, `packageId`, `driverMode`, `phone` and `stops`. `returnAt` is required for `outstation_round_trip`. Send times with an offset, for example `2027-01-10T09:00:00+05:30`. From 0.12.0 a time without one is refused.
 
-`cancellation` on a booking says what `POST /bookings/{reference}/cancel` would do now: `cancel` at once, `request` it from the office because money has been paid, or `none`.
+`cancellation` on a booking says what `POST /bookings/{reference}/cancel` would do now: `cancel` at once, `request` it from the office because you still hold the customer's money, or `none`.
 
 | Status | Code | Meaning |
 |---|---|---|
@@ -64,7 +64,8 @@ OTP, access and refresh tokens are accepted only over HTTPS in production. Token
 | 403 | `driver_profile_required` | The account has no active driver record |
 | 404 | `not_found` | No such booking, or it belongs to someone else |
 | 404 | `no_quote` | The office has not sent a price yet |
-| 409 | `not_payable` | The booking is not waiting for payment, or the quote has expired |
+| 404 | `no_invoice` | No invoice has been issued |
+| 409 | `not_payable` | Nothing can be paid now, the quote has expired, or this `choice` is not offered |
 | 409 | `payment_not_verified` | The payment is not captured yet, or its signature is wrong |
 | 409 | `not_cancellable`, `invalid_trip_state` | The booking or trip is not in a state that allows this |
 | 409 | `event_in_progress`, `event_conflict` | Payment event only: being handled now, or its id was used for other content |
@@ -74,7 +75,15 @@ OTP, access and refresh tokens are accepted only over HTTPS in production. Token
 | 500 | `internal_error` | Unexpected; quote the `requestId` to support |
 | 502 | `provider_error`, `payment_mismatch` | The payment provider could not be used or its answer did not match |
 
-Asking for a payment order twice returns the same order until the price changes.
+Asking for a payment order twice returns the same order until the price or the amount paid changes.
+
+## Money on a booking
+
+`paid` is payments minus refunds. `balance` is what the customer still has to pay for this trip, and is zero after it is cancelled. `paymentChoices` lists what can be paid now, each with a `code` and `total`: `deposit` and `full` before the first payment, `balance` after it. Send the `code` as `choice` with `POST /payments/razorpay/order`. Show these amounts; do not calculate them.
+
+A refund has the status `created` (no answer from the provider yet), `pending`, `processed` or `failed`. A failed refund does not count.
+
+`GET /bookings/{reference}/invoice` returns the invoice as it was issued. `invoice` on the booking is null until then.
 
 ## Driver trips
 

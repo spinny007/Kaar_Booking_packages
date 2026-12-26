@@ -14,6 +14,8 @@ use Joomla\CMS\Session\Session;
 use Joomla\Database\DatabaseInterface;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\BookingAccess;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\BookingReference;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Payment\Balance;
+use KaarBooking\Component\KaarBooking\Administrator\Domain\Pricing\Money;
 
 final class CheckoutController extends BaseController
 {
@@ -86,10 +88,11 @@ final class CheckoutController extends BaseController
         $taxPercent = max(0, min(100, (float) $params->get('tax_percent', 0)));
         $tax = round($subtotal * $taxPercent / 100, 2);
         $grandTotal = round($subtotal + $tax, 2);
+        $deposit = Money::toDecimal(Balance::depositFor(Money::toMinor($grandTotal), (float) $params->get('deposit_percent', 0)));
         $snapshot = ['version' => 1, 'lines' => $lines, 'subtotal' => $subtotal, 'taxPercent' => $taxPercent, 'tax' => $tax, 'grandTotal' => $grandTotal, 'currency' => 'INR', 'billing' => $billing, 'passengers' => $manifest, 'termsAcceptedAt' => Factory::getDate()->toSql()];
         $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
         $reference = BookingReference::generate($now);
-        $booking = (object) ['reference' => $reference, 'source' => 'website', 'product_type' => 'package_cart', 'service_type' => 'tour_package', 'customer_id' => null, 'customer_name' => mb_substr($name, 0, 190), 'customer_email' => mb_substr($email, 0, 190), 'customer_phone' => mb_substr($phone, 0, 40), 'package_id' => (int) $rows[0]['id'], 'departure_id' => null, 'vehicle_type_id' => null, 'origin_text' => trim($this->input->post->getString('pickup_point', '')), 'destination_text' => '', 'stops_json' => '[]', 'departure_at' => $departure->format('Y-m-d H:i:s'), 'return_at' => null, 'passengers' => count($manifest), 'driver_mode' => 'with_driver', 'status' => 'pending_payment', 'payment_status' => 'unpaid', 'pricing_snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR), 'total_amount' => $grandTotal, 'currency' => 'INR', 'access_nonce' => BookingAccess::newNonce(), 'admin_notes' => 'DOB verified as adult during checkout: ' . $dob, 'attention_code' => null, 'attention_details' => null, 'created_by' => (int) $this->app->getIdentity()->id, 'created' => $now->format('Y-m-d H:i:s'), 'modified_by' => 0, 'modified' => null, 'version' => 1];
+        $booking = (object) ['reference' => $reference, 'source' => 'website', 'product_type' => 'package_cart', 'service_type' => 'tour_package', 'customer_id' => null, 'customer_name' => mb_substr($name, 0, 190), 'customer_email' => mb_substr($email, 0, 190), 'customer_phone' => mb_substr($phone, 0, 40), 'package_id' => (int) $rows[0]['id'], 'departure_id' => null, 'vehicle_type_id' => null, 'origin_text' => trim($this->input->post->getString('pickup_point', '')), 'destination_text' => '', 'stops_json' => '[]', 'departure_at' => $departure->format('Y-m-d H:i:s'), 'return_at' => null, 'passengers' => count($manifest), 'driver_mode' => 'with_driver', 'status' => 'pending_payment', 'payment_status' => 'unpaid', 'pricing_snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR), 'total_amount' => $grandTotal, 'deposit_amount' => $deposit, 'currency' => 'INR', 'access_nonce' => BookingAccess::newNonce(), 'admin_notes' => 'DOB verified as adult during checkout: ' . $dob, 'attention_code' => null, 'attention_details' => null, 'created_by' => (int) $this->app->getIdentity()->id, 'created' => $now->format('Y-m-d H:i:s'), 'modified_by' => 0, 'modified' => null, 'version' => 1];
         $db->transactionStart();
 
         try {
@@ -100,7 +103,7 @@ final class CheckoutController extends BaseController
                 $db->insertObject('#__kaar_booking_passengers', $passenger, 'id');
             }
 
-            $quote = (object) ['booking_id' => (int) $booking->id, 'public_token' => $this->uuid(), 'customer_id' => null, 'product_type' => 'package_cart', 'pricing_snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR), 'total_amount' => $grandTotal, 'currency' => 'INR', 'expires_at' => $now->modify('+' . max(1, (int) $params->get('quote_valid_hours', 48)) . ' hours')->format('Y-m-d H:i:s'), 'created' => $now->format('Y-m-d H:i:s')];
+            $quote = (object) ['booking_id' => (int) $booking->id, 'public_token' => $this->uuid(), 'customer_id' => null, 'product_type' => 'package_cart', 'pricing_snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR), 'total_amount' => $grandTotal, 'deposit_amount' => $deposit, 'currency' => 'INR', 'expires_at' => $now->modify('+' . max(1, (int) $params->get('quote_valid_hours', 48)) . ' hours')->format('Y-m-d H:i:s'), 'created' => $now->format('Y-m-d H:i:s')];
             $db->insertObject('#__kaar_quotes', $quote, 'id');
             $history = (object) ['booking_id' => $booking->id, 'from_status' => null, 'to_status' => 'pending_payment', 'actor_id' => (int) $this->app->getIdentity()->id, 'reason' => 'Checkout created with immutable pricing snapshot', 'correlation_id' => bin2hex(random_bytes(12)), 'created' => $now->format('Y-m-d H:i:s')];
             $db->insertObject('#__kaar_booking_history', $history);

@@ -2,7 +2,7 @@
 <extension type="component" method="upgrade">
     <name>COM_KAARBOOKING</name>
     <element>com_kaarbooking</element>
-    <version>0.13.0</version>
+    <version>1.0.0</version>
     <creationDate>2026-10</creationDate>
     <author>Kaar Booking</author>
     <license>GNU General Public License version 2 or later</license>
@@ -33,6 +33,7 @@
     <media destination="com_kaarbooking" folder="media">
         <filename>joomla.asset.json</filename>
         <folder>css</folder>
+        <folder>images</folder>
         <folder>js</folder>
     </media>
     <administration>

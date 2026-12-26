@@ -53,8 +53,9 @@
 @media (max-width: 61.98rem) { .kaar-desk__columns { grid-template-columns: minmax(0, 1fr); } }
 
 /* Tabs of an area, and the queues on the bookings desk. */
-.kaar-tabs { margin-block-end: 1rem; }
-.kaar-tabs ul { display: flex; flex-wrap: wrap; gap: 0 .25rem; margin: 0; padding: 0; border-block-end: 1px solid var(--kaar-admin-border); list-style: none; }
+.kaar-tabs { display: flex; align-items: flex-start; gap: .75rem; margin-block-end: 1rem; }
+.kaar-tabs__logo { flex: none; margin-block-start: .25rem; width: auto; height: 2.25rem; max-width: 9rem; object-fit: contain; }
+.kaar-tabs ul { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 .25rem; margin: 0; padding: 0; border-block-end: 1px solid var(--kaar-admin-border); list-style: none; }
 .kaar-tabs a { display: inline-flex; align-items: center; gap: .45rem; min-height: 2.75rem; padding: .4rem .85rem; border-block-end: 3px solid transparent; color: inherit; text-decoration: none; }
 .kaar-tabs a:hover { border-color: var(--kaar-admin-border); }
 .kaar-tabs [aria-current] { border-color: var(--kaar-admin-accent); font-weight: 700; }

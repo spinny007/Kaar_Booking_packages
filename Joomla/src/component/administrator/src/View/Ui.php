@@ -6,8 +6,10 @@ namespace KaarBooking\Component\KaarBooking\Administrator\View;
 
 defined('_JEXEC') or die;
 
+use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
+use Joomla\CMS\Uri\Uri;
 use Joomla\CMS\User\User;
 use Joomla\Registry\Registry;
 
@@ -38,6 +40,22 @@ final class Ui
             'priceplans' => ['priceplans', 'COM_KAARBOOKING_TAB_PRICE_PLANS', ['core.manage']],
         ],
     ];
+
+    /** Address of the logo that the company chose in the options, or an empty text. */
+    public static function companyLogo(Registry $params): string
+    {
+        $image = (string) $params->get('brand_logo', '');
+
+        return $image === '' ? '' : Uri::root(true) . '/' . ltrim((string) HTMLHelper::_('cleanImageURL', $image)->url, '/');
+    }
+
+    /** Logo beside the tabs of the office pages. */
+    public static function logo(Registry $params): string
+    {
+        $url = self::companyLogo($params) ?: Uri::root(true) . '/media/com_kaarbooking/images/logo.svg';
+
+        return '<img class="kaar-tabs__logo" src="' . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . '" alt="" height="36">';
+    }
 
     /** @return array<string, array{label: string, url: string}> Tabs of the area that holds this one, limited to what the user may open */
     public static function tabs(string $active, User $user, Registry $params): array

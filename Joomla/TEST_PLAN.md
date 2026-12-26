@@ -22,7 +22,7 @@ Development dependencies are locked by `Joomla/composer.lock` and `Android/pubsp
 1. Install Joomla and the package. Set the site to send mail to a local Mailpit, and set `$live_site` in `configuration.php` to the test address, because Joomla cannot work out its address under PHP's built-in server.
 2. Set the variables below in the shell that starts both PHP servers and the test.
 3. Start `php -S 127.0.0.1:8099 -t <joomla folder>` and `php -S 127.0.0.1:8098 tests/E2e/razorpay-stub.php`.
-4. Run `php tests/E2e/phase1.php`, then `php tests/E2e/phase2.php`. The second one continues on the same site: estimates, My bookings, receipt, cancellation, calendar, limited permissions, and the same number of queries for a short and a long list.
+4. Run `php tests/E2e/phase1.php`, then `php tests/E2e/phase2.php`. The second one continues on the same site: estimates, My bookings, receipt, cancellation, calendar, limited permissions, and the same number of queries for a short and a long list. Run nothing else on the same database server meanwhile: it counts the queries of the whole server.
 5. Run `php tests/E2e/phase3.php` on the site as phase 1 left it. It needs the Composer development packages. Every API response is compared with `openapi.yaml`, and every described operation must succeed at least once. To send requests at the same moment, start a second PHP server for the same site and set `KAAR_E2E_URLS_TOGETHER`; without it those checks are skipped and the test says so.
 6. Run `php tests/E2e/phase4.php` on another copy of the site as phase 1 left it: deposits, balances, refunds that fail, get no answer or arrive out of order, invoices, permissions and requests at the same moment. After each part, the sums on every booking are compared with its payments and refunds.
 7. Run `node tests/E2e/accessibility.mjs website` and `node tests/E2e/accessibility.mjs administrator`. They may run at the same time. Run it with `money` on the site that phase 4 filled. Each screen is checked with axe-core against WCAG 2.2 A and AA in light mode, dark mode and at 360 pixels. A booking and a quote are then completed without a mouse. Automated checks do not replace a test with a screen reader.
@@ -50,7 +50,7 @@ The test signs in as a new customer, books, pays a deposit and the balance, sign
 1. Start an emulator or connect a phone, and the servers of the end-to-end test.
 2. Run `php tests/E2e/app-office.php` and wait for `Ready for the app`.
 3. Let the device reach the servers on the computer: `adb reverse tcp:8099 tcp:8099`, and the same for the ports of Mailpit and the stand-in.
-4. In `Android/`, run `flutter test integration_test/journey_test.dart --dart-define=KAAR_API_URL=http://127.0.0.1:8099/api/index.php/v1/kaar/`.
+4. In `Android/`, run `flutter test integration_test/journey_test.dart --dart-define=KAAR_SERVER_URL=http://127.0.0.1:8099`.
 
 The test expects Mailpit on port 8097 and the stand-in on 8098. Set `KAAR_TEST_MAIL` and `KAAR_TEST_RAZORPAY` with `--dart-define` for other addresses.
 

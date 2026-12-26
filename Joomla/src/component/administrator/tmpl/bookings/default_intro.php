@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 defined('_JEXEC') or die;
 
+use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\BookingQueue;
+use KaarBooking\Component\KaarBooking\Administrator\View\Ui;
 
 /** @var KaarBooking\Component\KaarBooking\Administrator\View\Bookings\HtmlView $this */
 ?>
@@ -32,6 +34,7 @@ use KaarBooking\Component\KaarBooking\Administrator\Domain\Booking\BookingQueue;
     <?php endif; ?>
 <?php endforeach; ?>
 <nav class="kaar-tabs" aria-label="<?php echo Text::_('COM_KAARBOOKING_QUEUES'); ?>">
+    <?php echo Ui::logo(ComponentHelper::getParams('com_kaarbooking')); ?>
     <ul>
         <?php foreach (BookingQueue::cases() as $queue) : ?>
             <li><a href="<?php echo Route::_('index.php?option=com_kaarbooking&view=bookings&filter[search]=&queue=' . $queue->value); ?>"<?php echo $queue === $this->queue ? ' aria-current="page"' : ''; ?>><?php echo Text::_('COM_KAARBOOKING_QUEUE_' . strtoupper($queue->value)); ?> <span class="kaar-tabs__count"><?php echo $this->counts[$queue->value]; ?></span></a></li>

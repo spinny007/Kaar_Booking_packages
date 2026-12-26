@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 
+import '../brand/brand.dart';
+
 /// What the payment window reports. The server checks it; the app never decides that something is paid.
 class PaymentProof {
   const PaymentProof({required this.orderId, required this.paymentId, required this.signature});
@@ -28,7 +30,7 @@ class RazorpayLauncher implements PaymentLauncher {
     razorpay
       ..on(Razorpay.EVENT_PAYMENT_SUCCESS, (PaymentSuccessResponse r) => finish(PaymentProof(orderId: r.orderId ?? '', paymentId: r.paymentId ?? '', signature: r.signature ?? '')))
       ..on(Razorpay.EVENT_PAYMENT_ERROR, (PaymentFailureResponse _) => finish(null))
-      ..open({'key': order['keyId'], 'order_id': order['orderId'], 'amount': order['amount'], 'currency': order['currency'], 'name': 'Kaar Booking', 'description': order['bookingReference']});
+      ..open({'key': order['keyId'], 'order_id': order['orderId'], 'amount': order['amount'], 'currency': order['currency'], 'name': Brand.current.name, 'description': order['bookingReference']});
 
     try {
       return await result.future;

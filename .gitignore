@@ -8,6 +8,7 @@ Joomla/composer.phar
 Android/.dart_tool/
 Android/.flutter-plugins-dependencies
 Android/build/
+Android/android/build/
 
 # IDE and operating-system files
 .idea/

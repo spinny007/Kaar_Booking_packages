@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/brand/brand.dart';
 import '../../core/ui/format.dart';
+import '../../core/ui/help_links.dart';
 import '../../core/ui/widgets.dart';
 
 class AccountScreen extends StatelessWidget {
@@ -19,6 +21,7 @@ class AccountScreen extends StatelessWidget {
               Fact(context.t.birthDate, '${profile['dateOfBirth'] ?? '–'}'),
               const SizedBox(height: 16),
               Text(context.t.localTimes),
+              if (Brand.current.hasLinks) Section(context.t.helpAndContact, const [HelpLinks()]),
             ],
           ),
         ),

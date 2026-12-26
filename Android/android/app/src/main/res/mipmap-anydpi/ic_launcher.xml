@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For Android 7, which has no adaptive icons. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape android:shape="oval"><solid android:color="@color/brand"/><size android:width="48dp" android:height="48dp"/></shape></item>
+    <item android:left="9dp" android:top="9dp" android:right="9dp" android:bottom="9dp" android:drawable="@drawable/brand_icon"/>
+</layer-list>

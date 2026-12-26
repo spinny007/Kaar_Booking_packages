@@ -1,14 +1,14 @@
 {
   "$schema": "https://developer.joomla.org/schemas/json-schema/web_assets.json",
   "name": "com_kaarbooking",
-  "version": "0.13.0",
+  "version": "1.0.0",
   "license": "GPL-2.0-or-later",
   "assets": [
-    {"name":"com_kaarbooking.site","type":"style","uri":"com_kaarbooking/site.css","version":"0.13.0"},
-    {"name":"com_kaarbooking.admin","type":"style","uri":"com_kaarbooking/administrator.css","version":"0.13.0"},
-    {"name":"com_kaarbooking.booking","type":"script","uri":"com_kaarbooking/booking.js","attributes":{"type":"module"},"version":"0.13.0"},
-    {"name":"com_kaarbooking.admin-booking","type":"script","uri":"com_kaarbooking/admin-booking.js","attributes":{"type":"module"},"version":"0.13.0"},
-    {"name":"com_kaarbooking.razorpay-checkout","type":"script","uri":"com_kaarbooking/razorpay-checkout.js","dependencies":["core","com_kaarbooking.razorpay-sdk"],"attributes":{"type":"module"},"version":"0.13.0"}
+    {"name":"com_kaarbooking.site","type":"style","uri":"com_kaarbooking/site.css","version":"1.0.0"},
+    {"name":"com_kaarbooking.admin","type":"style","uri":"com_kaarbooking/administrator.css","version":"1.0.0"},
+    {"name":"com_kaarbooking.booking","type":"script","uri":"com_kaarbooking/booking.js","attributes":{"type":"module"},"version":"1.0.0"},
+    {"name":"com_kaarbooking.admin-booking","type":"script","uri":"com_kaarbooking/admin-booking.js","attributes":{"type":"module"},"version":"1.0.0"},
+    {"name":"com_kaarbooking.razorpay-checkout","type":"script","uri":"com_kaarbooking/razorpay-checkout.js","dependencies":["core","com_kaarbooking.razorpay-sdk"],"attributes":{"type":"module"},"version":"1.0.0"}
   ]
 }
 

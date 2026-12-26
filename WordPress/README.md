@@ -15,7 +15,7 @@ A WordPress plugin that shows the booking form and tour packages of a Joomla sit
 
 Packages are kept for five minutes, so a price change in Joomla takes that long to appear.
 
-The Joomla site needs Kaar Booking 0.13.0 and the option **Enable mobile API**.
+The Joomla site needs Kaar Booking 1.0.0 and the option **Enable mobile API**.
 
 ## Test it
 

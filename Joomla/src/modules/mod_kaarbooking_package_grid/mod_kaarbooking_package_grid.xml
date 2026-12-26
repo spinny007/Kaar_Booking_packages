@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <extension type="module" client="site" method="upgrade">
-    <name>MOD_KAARBOOKING_PACKAGE_GRID</name><version>0.13.0</version><license>GPL-2.0-or-later</license>
+    <name>MOD_KAARBOOKING_PACKAGE_GRID</name><version>1.0.0</version><license>GPL-2.0-or-later</license>
     <description>MOD_KAARBOOKING_PACKAGE_GRID_DESC</description><namespace path="src">KaarBooking\Module\PackageGrid</namespace>
     <files><folder module="mod_kaarbooking_package_grid">services</folder><folder>src</folder><folder>tmpl</folder></files>
     <languages folder="language">

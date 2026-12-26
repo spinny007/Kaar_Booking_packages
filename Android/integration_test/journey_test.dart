@@ -8,7 +8,6 @@ import 'package:kaar_booking/core/payment/payment_launcher.dart';
 import 'package:kaar_booking/core/ui/widgets.dart';
 import 'package:kaar_booking/main.dart';
 
-const _api = String.fromEnvironment('KAAR_API_URL');
 const _mail = String.fromEnvironment('KAAR_TEST_MAIL', defaultValue: 'http://127.0.0.1:8097');
 const _razorpay = String.fromEnvironment('KAAR_TEST_RAZORPAY', defaultValue: 'http://127.0.0.1:8098');
 
@@ -110,7 +109,7 @@ void main() {
       await until(find.text('Send code'));
     }
 
-    await tester.pumpWidget(KaarApp(apiUrl: _api, payments: payments));
+    await tester.pumpWidget(KaarApp(payments: payments));
 
     await signIn('app-customer@example.test', first: true);
     expect(find.text('Driving'), findsNothing);

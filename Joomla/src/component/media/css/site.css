@@ -64,6 +64,7 @@
 .kaar-booking__list h2 { margin: 0 0 .3rem; font-size: 1.15rem; overflow-wrap: anywhere; }
 .kaar-booking__list p { margin: 0 0 .4rem; }
 .kaar-booking__payment form { display: flex; flex-wrap: wrap; gap: .75rem; }
+.kaar-booking__logo { display: block; width: auto; height: auto; max-width: 14rem; max-height: 4.5rem; margin-block-end: 1rem; }
 .kaar-booking__invoice { margin-inline: auto; padding: 1rem; background: var(--kaar-surface); }
 .kaar-booking__parties { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1.25rem; }
 .kaar-booking__amounts { inline-size: 100%; border-collapse: collapse; }

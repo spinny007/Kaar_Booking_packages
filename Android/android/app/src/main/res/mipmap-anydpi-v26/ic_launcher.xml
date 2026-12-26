@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The picture is brand/icon.png and the colour is KAAR_COLOR. The inset keeps the picture inside every launcher's shape. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/brand"/>
+    <foreground><inset android:drawable="@drawable/brand_icon" android:inset="26%"/></foreground>
+</adaptive-icon>

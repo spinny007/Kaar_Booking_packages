@@ -3,6 +3,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'core/api/api_client.dart';
 import 'core/auth/token_store.dart';
+import 'core/brand/brand.dart';
 import 'core/payment/payment_launcher.dart';
 import 'core/ui/format.dart';
 import 'features/auth/login_screen.dart';
@@ -13,12 +14,12 @@ void main() => runApp(const KaarApp());
 class KaarApp extends StatefulWidget {
   const KaarApp({
     super.key,
-    this.apiUrl = const String.fromEnvironment('KAAR_API_URL', defaultValue: 'https://example.invalid/api/index.php/v1/kaar/'),
+    this.brand = Brand.current,
     this.payments = const RazorpayLauncher(),
     this.tokens = const TokenStore(FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true))),
   });
 
-  final String apiUrl;
+  final Brand brand;
   final PaymentLauncher payments;
   final TokenStore tokens;
 
@@ -34,7 +35,7 @@ class _KaarAppState extends State<KaarApp> {
   @override
   void initState() {
     super.initState();
-    _api = ApiClient(baseUri: Uri.parse(widget.apiUrl.endsWith('/') ? widget.apiUrl : '${widget.apiUrl}/'), tokens: widget.tokens, onSignedOut: () {
+    _api = ApiClient(baseUri: widget.brand.apiUri, tokens: widget.tokens, onSignedOut: () {
       _navigator.currentState?.popUntil((route) => route.isFirst);
       setState(() => _signedIn = false);
     });
@@ -44,12 +45,13 @@ class _KaarAppState extends State<KaarApp> {
     });
   }
 
-  ThemeData _theme(Brightness brightness) => ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff1268e8), brightness: brightness));
+  ThemeData _theme(Brightness brightness) => ThemeData(colorScheme: ColorScheme.fromSeed(seedColor: widget.brand.seed, brightness: brightness));
 
   @override
   Widget build(BuildContext context) => MaterialApp(
         navigatorKey: _navigator,
-        onGenerateTitle: (context) => context.t.appName,
+        title: widget.brand.name,
+        debugShowCheckedModeBanner: false,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         theme: _theme(Brightness.light),

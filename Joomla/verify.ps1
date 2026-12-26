@@ -12,7 +12,7 @@ $required = @(
     'src\modules\mod_kaarbooking_booking_form\mod_kaarbooking_booking_form.xml',
     'src\modules\mod_kaarbooking_package_grid\mod_kaarbooking_package_grid.xml',
     'src\plugins\api-authentication\kaarbooking\kaarbooking.xml','src\plugins\webservices\kaarbooking\kaarbooking.xml',
-    'src\plugins\task\kaarbooking\kaarbooking.xml','API_SECURITY.md','API_CONTRACT.md','PRODUCT_PLAN.md','USER_GUIDE.md','RELEASE_0.9.1.md','RELEASE_0.9.2.md','RELEASE_0.10.0.md','RELEASE_0.11.0.md','RELEASE_0.12.0.md','RELEASE_0.13.0.md','openapi.yaml'
+    'src\plugins\task\kaarbooking\kaarbooking.xml','API_SECURITY.md','API_CONTRACT.md','PRODUCT_PLAN.md','USER_GUIDE.md','RELEASE_0.9.1.md','RELEASE_0.9.2.md','RELEASE_0.10.0.md','RELEASE_0.11.0.md','RELEASE_0.12.0.md','RELEASE_0.13.0.md','RELEASE_1.0.0.md','openapi.yaml'
 )
 foreach ($item in $required) { Require-Path (Join-Path $root $item) }
 $packageManifestSource=Get-Content -LiteralPath (Join-Path $root 'src\pkg_kaarbooking.xml') -Raw
@@ -113,7 +113,7 @@ if ($phpCommand) {
 } else { $warnings.Add("PHP executable '$PhpPath' was not found; PHP lint and PHPUnit were not run. Pass -PhpPath with its full path.") }
 
 if (-not $SkipBuild -and $errors.Count -eq 0) { & (Join-Path $root 'build.ps1') | Out-Null }
-$package = Join-Path $root 'build\pkg_kaarbooking_0.13.0.zip'
+$package = Join-Path $root 'build\pkg_kaarbooking_1.0.0.zip'
 if (-not $SkipBuild) {
     Require-Path $package
     if (Test-Path -LiteralPath $package) {
@@ -124,14 +124,14 @@ if (-not $SkipBuild) {
             foreach ($entry in @('pkg_kaarbooking.xml','script.php','com_kaarbooking.zip','mod_kaarbooking_booking_form.zip','mod_kaarbooking_package_grid.zip','plg_api-authentication_kaarbooking.zip','plg_webservices_kaarbooking.zip','plg_task_kaarbooking.zip')) { if ($entry -notin $names) { $errors.Add("Package archive missing $entry") } }
             if ($names | Where-Object { $_ -match '\\' }) { $errors.Add('Package contains Windows-style ZIP paths; Joomla archives must use portable forward slashes.') }
             $manifestEntry=$archive.GetEntry('pkg_kaarbooking.xml')
-            if($manifestEntry){$reader=[IO.StreamReader]::new($manifestEntry.Open());try{$packageXml=[xml]$reader.ReadToEnd();if($packageXml.extension.type -ne 'package'){$errors.Add('Root manifest type must be package.')}if($packageXml.extension.packagename -ne 'kaarbooking'){$errors.Add('Root manifest packagename must be kaarbooking.')}if($packageXml.extension.version -ne '0.13.0'){$errors.Add('Root manifest version does not match the release.')}if([string]::IsNullOrWhiteSpace($packageXml.extension.description.InnerText)){$errors.Add('Root manifest description is empty.')}}finally{$reader.Dispose()}}
+            if($manifestEntry){$reader=[IO.StreamReader]::new($manifestEntry.Open());try{$packageXml=[xml]$reader.ReadToEnd();if($packageXml.extension.type -ne 'package'){$errors.Add('Root manifest type must be package.')}if($packageXml.extension.packagename -ne 'kaarbooking'){$errors.Add('Root manifest packagename must be kaarbooking.')}if($packageXml.extension.version -ne '1.0.0'){$errors.Add('Root manifest version does not match the release.')}if([string]::IsNullOrWhiteSpace($packageXml.extension.description.InnerText)){$errors.Add('Root manifest description is empty.')}}finally{$reader.Dispose()}}
             $nested=@{
-                'com_kaarbooking.zip'=@('kaarbooking.xml','component','0.13.0');
-                'mod_kaarbooking_booking_form.zip'=@('mod_kaarbooking_booking_form.xml','module','0.13.0');
-                'mod_kaarbooking_package_grid.zip'=@('mod_kaarbooking_package_grid.xml','module','0.13.0');
-                'plg_api-authentication_kaarbooking.zip'=@('kaarbooking.xml','plugin','0.13.0');
-                'plg_webservices_kaarbooking.zip'=@('kaarbooking.xml','plugin','0.13.0');
-                'plg_task_kaarbooking.zip'=@('kaarbooking.xml','plugin','0.13.0')
+                'com_kaarbooking.zip'=@('kaarbooking.xml','component','1.0.0');
+                'mod_kaarbooking_booking_form.zip'=@('mod_kaarbooking_booking_form.xml','module','1.0.0');
+                'mod_kaarbooking_package_grid.zip'=@('mod_kaarbooking_package_grid.xml','module','1.0.0');
+                'plg_api-authentication_kaarbooking.zip'=@('kaarbooking.xml','plugin','1.0.0');
+                'plg_webservices_kaarbooking.zip'=@('kaarbooking.xml','plugin','1.0.0');
+                'plg_task_kaarbooking.zip'=@('kaarbooking.xml','plugin','1.0.0')
             }
             foreach($archiveName in $nested.Keys){$outerEntry=$archive.GetEntry($archiveName);if(!$outerEntry){continue};$memory=[IO.MemoryStream]::new();$source=$outerEntry.Open();try{$source.CopyTo($memory)}finally{$source.Dispose()};$memory.Position=0;$inner=[IO.Compression.ZipArchive]::new($memory,[IO.Compression.ZipArchiveMode]::Read,$false);try{$innerNames=@($inner.Entries|ForEach-Object FullName);if($innerNames|Where-Object{$_ -match '\\'}){$errors.Add("$archiveName contains Windows-style ZIP paths.")};$expected=$nested[$archiveName];$innerManifest=$inner.GetEntry($expected[0]);if(!$innerManifest){$errors.Add("$archiveName is missing manifest $($expected[0]).");continue};$innerReader=[IO.StreamReader]::new($innerManifest.Open());try{$innerXml=[xml]$innerReader.ReadToEnd();if($innerXml.extension.type -ne $expected[1]){$errors.Add("$archiveName manifest has incorrect extension type.")};if($innerXml.extension.version -ne $expected[2]){$errors.Add("$archiveName manifest version does not match the package.")};if([string]::IsNullOrWhiteSpace([string]$innerXml.extension.name)){$errors.Add("$archiveName manifest has no name.")};if([string]::IsNullOrWhiteSpace([string]$innerXml.extension.description)){$errors.Add("$archiveName manifest has no description.")}}finally{$innerReader.Dispose()}}catch{$errors.Add("$archiveName manifest is invalid: $($_.Exception.Message)")}finally{$inner.Dispose();$memory.Dispose()}}
         } finally { $archive.Dispose() }

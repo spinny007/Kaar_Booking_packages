@@ -1,6 +1,6 @@
 # Kaar Booking restructure plan
 
-Date: 25 December 2026. Status: approved. Phase 1 is built in 0.10.0 on the branch `restructure/phase-1`; see `RELEASE_0.10.0.md`. Phase 2 is built in 0.11.0 on the branch `restructure/phase-2`; see `RELEASE_0.11.0.md`. Phase 3 is built in 0.12.0 on the branch `restructure/phase-3`; see `RELEASE_0.12.0.md`. Phase 4 is built in 0.13.0 on the branch `restructure/phase-4`; see `RELEASE_0.13.0.md`. Its check on a real Android device is still open; it passed on an emulator. Based on the 0.9.2 working tree.
+Date: 25 December 2026. Status: approved. Phase 1 is built in 0.10.0 on the branch `restructure/phase-1`; see `RELEASE_0.10.0.md`. Phase 2 is built in 0.11.0 on the branch `restructure/phase-2`; see `RELEASE_0.11.0.md`. Phase 3 is built in 0.12.0 on the branch `restructure/phase-3`; see `RELEASE_0.12.0.md`. Phase 4 is built in 0.13.0 on the branch `restructure/phase-4`; see `RELEASE_0.13.0.md`. Its check on a real Android device is still open; it passed on an emulator. All phases are released together as 1.0.0; see `RELEASE_1.0.0.md`. Based on the 0.9.2 working tree.
 
 UI prototype: https://claude.ai/artifact/AAGhdKHPSZmcswKz9gvdXc (private to its owner until shared)
 

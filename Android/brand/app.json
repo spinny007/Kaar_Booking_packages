@@ -1,0 +1,14 @@
+{
+  "KAAR_SERVER_URL": "https://example.com",
+  "KAAR_APP_NAME": "Kaar Booking",
+  "KAAR_APP_ID": "com.kaarbooking.app",
+  "KAAR_ICON": "brand/icon.png",
+  "KAAR_COLOR": "#1268E8",
+  "KAAR_HELP_URL": "",
+  "KAAR_WEBSITE_URL": "",
+  "KAAR_TERMS_URL": "",
+  "KAAR_PRIVACY_URL": "",
+  "KAAR_SUPPORT_PHONE": "",
+  "KAAR_SUPPORT_WHATSAPP": "",
+  "KAAR_SUPPORT_EMAIL": ""
+}

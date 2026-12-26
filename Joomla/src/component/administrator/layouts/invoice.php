@@ -4,17 +4,21 @@ declare(strict_types=1);
 
 defined('_JEXEC') or die;
 
+use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Language\Text;
 use KaarBooking\Component\KaarBooking\Administrator\Domain\Pricing\Money;
+use KaarBooking\Component\KaarBooking\Administrator\View\Ui;
 
 /** @var array<string, mixed> $displayData The saved invoice. The website and the administrator show the same page. */
 $i = $displayData;
 $e = static fn (mixed $value): string => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 $money = static fn (int $minor): string => $e(Money::format($minor, (string) $i['currency']));
 $date = static fn (string $value): string => (new \DateTimeImmutable($value))->format('j F Y');
+$logo = Ui::companyLogo(ComponentHelper::getParams('com_kaarbooking'));
 ?>
 <article class="kaar-booking kaar-booking__trip kaar-booking__invoice">
     <header>
+        <?php if ($logo !== '') : ?><img class="kaar-booking__logo" src="<?php echo $e($logo); ?>" alt="<?php echo $e($i['seller']['name']); ?>"><?php endif; ?>
         <h1><?php echo Text::sprintf('COM_KAARBOOKING_INVOICE_N', $e($i['number'])); ?></h1>
         <p><?php echo $e($date($i['issuedOn'])); ?></p>
     </header>

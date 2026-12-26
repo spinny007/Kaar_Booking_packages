@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/brand/brand.dart';
+import '../../core/ui/brand_logo.dart';
 import '../../core/ui/format.dart';
+import '../../core/ui/help_links.dart';
 import '../../core/ui/widgets.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -48,7 +51,7 @@ class _LoginScreenState extends State<LoginScreen> {
         return;
       }
 
-      await widget.api.verifyOtp(email, _code.text.trim(), 'Kaar Booking app', birthDate: _birthDate);
+      await widget.api.verifyOtp(email, _code.text.trim(), '${Brand.current.name} app', birthDate: _birthDate);
       widget.onSignedIn();
     } on ApiException catch (error) {
       if (!mounted) return;
@@ -74,9 +77,11 @@ class _LoginScreenState extends State<LoginScreen> {
     final t = context.t;
 
     return Scaffold(
-      appBar: AppBar(title: Text(t.appName)),
+      appBar: AppBar(title: Text(Brand.current.name)),
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.all(24), children: [
+          const BrandLogo(),
+          const SizedBox(height: 24),
           Text(t.signIn, style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 8),
           Text(_sent ? t.codeSent(_email.text.trim()) : t.signInHint),
@@ -108,6 +113,8 @@ class _LoginScreenState extends State<LoginScreen> {
               }),
               child: Text(t.otherEmail),
             ),
+          const SizedBox(height: 32),
+          const HelpLinks(),
         ]),
       ),
     );

@@ -41,6 +41,11 @@ for ($end = time() + 1800; time() < $end; sleep(1)) {
     $id = (int) $booking['id'];
     $done[$booking['status']] = true;
 
+    // An office needs a moment. The app checks the page that the customer sees until then.
+    if ($booking['status'] !== 'completed') {
+        sleep(8);
+    }
+
     if ($booking['status'] === 'pending_admin_review') {
         $check('one booking arrived', (int) $value("SELECT COUNT(*) FROM #__kaar_bookings WHERE id > {$newest}") === 1);
         $check('price', str_contains($act($id, 'quote', ['price' => ['baseFare' => 10000, 'days' => 1, 'taxPercent' => 5], 'valid_hours' => 48, 'deposit_percent' => 30])->text(), '₹3,150.00'), $admin->text());

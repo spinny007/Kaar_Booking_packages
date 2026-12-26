@@ -1,4 +1,4 @@
-# Kaar Booking 0.13 user guide
+# Kaar Booking 1.0 user guide
 
 This guide takes you from an empty installation to a completed trip. Open Kaar Booking from **Components → Kaar Booking**.
 
@@ -14,7 +14,7 @@ Open **Bookings → Options**.
 |---|---|
 | Booking | Currency, business time zone, office email, how long a quote is valid, tax, terms page, with driver or self-drive |
 | Payments | Razorpay mode and public key, or your UPI ID, QR image and instructions. **Deposit (%)** asks for a part of the price first. |
-| Invoices | Business name, address, GSTIN and numbering. Ask your accountant to confirm the tax rate, numbering and text first. |
+| Invoices | Business name, logo, address, GSTIN and numbering. The logo also appears on the office pages. Ask your accountant to confirm the tax rate, numbering and text first. |
 | Privacy | Folder for private papers, outside the public website folder |
 | API | Switch on only what the mobile app uses |
 | Maps | Google Maps key, only needed for live rides |

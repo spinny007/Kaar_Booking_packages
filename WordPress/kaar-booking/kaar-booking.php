@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Kaar Booking Connector
  * Description: Shows the booking form and tour packages of a Joomla site that runs Kaar Booking.
- * Version: 0.13.0
+ * Version: 1.0.0
  * Requires at least: 6.5
  * Requires PHP: 8.1
  * License: GPL-2.0-or-later
@@ -16,7 +16,7 @@ defined('ABSPATH') || exit;
 /** Only shows and forwards. Prices, availability and bookings stay with the Joomla site. */
 final class Kaar_Booking_Connector
 {
-    private const VERSION = '0.13.0';
+    private const VERSION = '1.0.0';
     private const OPTION = 'kaar_booking_settings';
     private const API_PATH = '/api/index.php/v1/kaar';
 

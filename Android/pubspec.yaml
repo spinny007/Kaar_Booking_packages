@@ -1,7 +1,7 @@
 name: kaar_booking
 description: Kaar Booking for customers and drivers.
 publish_to: none
-version: 0.13.0+13
+version: 1.0.0+14
 environment:
   sdk: ">=3.9.0 <4.0.0"
   flutter: ">=3.35.0"

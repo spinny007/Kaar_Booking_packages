@@ -24,6 +24,7 @@
     </fieldset>
     <fieldset name="invoices" label="COM_KAARBOOKING_CONFIG_INVOICES" description="COM_KAARBOOKING_CONFIG_INVOICES_DESC">
         <field name="invoice_seller_name" type="text" filter="string" maxlength="190" label="COM_KAARBOOKING_CONFIG_SELLER_NAME" />
+        <field name="brand_logo" type="media" label="COM_KAARBOOKING_LOGO" description="COM_KAARBOOKING_CONFIG_LOGO_DESC" />
         <field name="invoice_seller_address" type="textarea" filter="string" rows="3" label="COM_KAARBOOKING_ADDRESS" />
         <field name="invoice_seller_tax_id" type="text" filter="string" maxlength="30" label="COM_KAARBOOKING_CONFIG_SELLER_TAX_ID" />
         <field name="invoice_service_code" type="text" filter="string" maxlength="20" label="COM_KAARBOOKING_CONFIG_SERVICE_CODE" />
